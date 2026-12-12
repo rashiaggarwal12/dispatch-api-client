@@ -5,6 +5,8 @@ import { registerIpcHandlers, SESSION_KEY, type Dialogs } from "../src/main/ipc"
 import { openLocalStore } from "../src/main/store";
 import { createRegistrar, IpcValidationError, type IpcEventLike } from "../src/main/ipc/validated";
 import { HttpEngine } from "../src/main/http/engine";
+import { DEFAULT_APP_SETTINGS } from "../src/common/settings";
+import { SETTINGS_KEY } from "../src/main/settings";
 
 type Listener = (event: IpcEventLike, ...args: unknown[]) => unknown;
 
@@ -214,6 +216,45 @@ describe("IPC store handlers", () => {
     ).rejects.toBeInstanceOf(IpcValidationError);
     store.kv.set(SESSION_KEY, { tabs: "broken" });
     await expect(invoke(IPC.settingsGetSession)).resolves.toEqual({ tabs: [], activeTabId: null });
+  });
+
+  it("reads and updates settings, trimming history when the limit drops", async () => {
+    const { invoke, store } = await setup();
+    await expect(invoke(IPC.settingsGet)).resolves.toEqual(DEFAULT_APP_SETTINGS);
+    for (let i = 0; i < 12; i++) {
+      await invoke(IPC.httpSend, {
+        executionId: newId(),
+        request: newRequestDef({ url: "http://x.dev" }),
+      });
+    }
+    const next = await invoke(IPC.settingsUpdate, { theme: "light", historyLimit: 10 });
+    expect(next).toMatchObject({ theme: "light", historyLimit: 10, fontSize: 14 });
+    expect(store.history.list({ limit: 100 })).toHaveLength(10);
+    await invoke(IPC.httpSend, {
+      executionId: newId(),
+      request: newRequestDef({ url: "http://x.dev" }),
+    });
+    expect(store.history.list({ limit: 100 })).toHaveLength(10);
+    await expect(invoke(IPC.settingsGet)).resolves.toMatchObject({ theme: "light" });
+  });
+
+  it.each([
+    ["an unknown theme", { theme: "neon" }],
+    ["an unsupported font size", { fontSize: 17 }],
+    ["a negative timeout", { defaultTimeoutMs: -1 }],
+    ["an unknown key", { nodeIntegration: true }],
+  ])("rejects settings with %s", async (_name, update) => {
+    const { invoke } = await setup();
+    await expect(invoke(IPC.settingsUpdate, update)).rejects.toBeInstanceOf(IpcValidationError);
+  });
+
+  it("falls back to defaults for stored settings that no longer validate", async () => {
+    const { invoke, store } = await setup();
+    store.kv.set(SETTINGS_KEY, { theme: "neon", fontSize: 16, historyLimit: "lots" });
+    await expect(invoke(IPC.settingsGet)).resolves.toEqual({
+      ...DEFAULT_APP_SETTINGS,
+      fontSize: 16,
+    });
   });
 
   it("goes through native dialogs for files", async () => {

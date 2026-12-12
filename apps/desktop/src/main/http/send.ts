@@ -10,6 +10,7 @@ import {
   type VariableContext,
   type VariableScope,
 } from "@dispatch/shared";
+import { loadSettings } from "../settings";
 import type { LocalStore } from "../store";
 import type { HttpEngine } from "./engine";
 import { maskForHistory } from "./record";
@@ -101,7 +102,7 @@ export async function sendRequest(
         prepared.parentAuths,
         prepared.secrets,
       );
-      deps.store.history.add(masked.request, masked.result);
+      deps.store.history.add(masked.request, masked.result, loadSettings(deps.store).historyLimit);
     } catch (err) {
       // A failed history write must not hide the response from the user.
       deps.logger?.warn("history: could not save entry", (err as Error).name);

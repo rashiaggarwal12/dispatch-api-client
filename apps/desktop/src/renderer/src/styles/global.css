@@ -11,8 +11,8 @@
   --status-2xx: #4fc17a;
   --status-3xx: #5aa9ff;
   --status-4xx: #f0a04b;
-  --status-5xx: #f0605a;
-  --danger: #f0605a;
+  --status-5xx: #f46b65;
+  --danger: #f46b65;
   --syntax-key: #9cdcfe;
   --syntax-string: #ce9178;
   --syntax-number: #b5cea8;
@@ -20,6 +20,35 @@
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", Consolas, "SF Mono", monospace;
   --radius: 6px;
+  --hover: rgba(255, 255, 255, 0.03);
+  --checker-a: #2a2e37;
+  --checker-b: #23262e;
+}
+/* main sets nativeTheme.themeSource from Settings, so this follows the chosen theme. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9;
+    --bg-elevated: #ffffff;
+    --bg-input: #eceef2;
+    --border: #cdd2db;
+    --text: #1b1f27;
+    --text-muted: #555d6e;
+    --accent: #2b5fd9;
+    --accent-text: #ffffff;
+    --status-2xx: #1b7340;
+    --status-3xx: #1d5fb0;
+    --status-4xx: #8f5300;
+    --status-5xx: #bd2c26;
+    --danger: #bd2c26;
+    --syntax-key: #0451a5;
+    --syntax-string: #a31515;
+    --syntax-number: #116329;
+    --syntax-keyword: #0000c8;
+    --hover: rgba(0, 0, 0, 0.04);
+    --checker-a: #e4e6ea;
+    --checker-b: #f4f5f7;
+  }
 }
 
 * {
@@ -54,4 +83,14 @@ textarea {
 
 [hidden] {
   display: none !important;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

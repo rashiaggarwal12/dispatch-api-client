@@ -7,6 +7,7 @@ import {
 } from "@dispatch/shared";
 import { SIGNED_OUT_STATE, type SyncStatus } from "../../common/cloud";
 import { IPC } from "../../common/ipc";
+import { SettingsUpdateSchema, type AppSettings } from "../../common/settings";
 import {
   CachedSchemaInputSchema,
   CreateCollectionInputSchema,
@@ -44,6 +45,7 @@ import type { HttpEngine } from "../http/engine";
 import { cachedSchema, fetchSchema } from "../http/graphql-schema";
 import { sendRequest } from "../http/send";
 import { exportCollection, importFile, importText } from "../import-export";
+import { loadSettings, SETTINGS_KEY } from "../settings";
 import type { LocalStore } from "../store";
 import type { ValidatedRegistrar } from "./validated";
 
@@ -68,6 +70,8 @@ export type IpcDeps = {
   onSecrets?: (values: string[]) => void;
   /** Accounts, workspaces and sync. Without it the app is local-only. */
   cloud?: CloudService;
+  /** Settings changed: apply what main owns (theme, zoom). */
+  onSettingsChanged?: (settings: AppSettings) => void;
   /** The page asked for the workspace state, which it does once it listens for events. */
   onRendererReady?: () => void;
 };
@@ -205,6 +209,15 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
     return parsed.success ? parsed.data : EMPTY_SESSION;
   });
   handle(IPC.settingsSaveSession, SessionSchema, (session) => store.kv.set(SESSION_KEY, session));
+  handle(IPC.settingsGet, z.undefined(), () => loadSettings(store));
+  handle(IPC.settingsUpdate, SettingsUpdateSchema, (update) => {
+    const before = loadSettings(store);
+    const next = { ...before, ...update };
+    store.kv.set(SETTINGS_KEY, next);
+    if (next.historyLimit < before.historyLimit) store.history.trim(next.historyLimit);
+    deps.onSettingsChanged?.(next);
+    return next;
+  });
 
   handle(IPC.authSignIn, SignInInputSchema, (i) => needCloud().signIn(i.email, i.password));
   handle(IPC.authSignUp, SignUpInputSchema, (i) => needCloud().signUp(i.email, i.password));

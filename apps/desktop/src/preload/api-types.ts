@@ -1,5 +1,6 @@
 import type { Environment, ExecutionResult, Item, SendRequestInput } from "@dispatch/shared";
 import type { EventName } from "../common/ipc";
+import type { AppSettings, SettingsUpdate } from "../common/settings";
 import type {
   CloudState,
   InviteInfo,
@@ -70,6 +71,9 @@ export type DispatchApi = {
   settings: {
     getSession: () => Promise<Session>;
     saveSession: (session: Session) => Promise<void>;
+    get: () => Promise<AppSettings>;
+    /** Change some settings; returns all of them. */
+    update: (update: SettingsUpdate) => Promise<AppSettings>;
   };
   auth: {
     signIn: (email: string, password: string) => Promise<CloudState>;

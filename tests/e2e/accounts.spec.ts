@@ -13,6 +13,12 @@ test("signed out: local only, with a sign-in dialog", async () => {
   const { app, page } = await launchApp(undefined, { env: cloudEnv });
   try {
     await expect(page.getByRole("status", { name: "Sync status" })).toHaveText("Local only");
+    await expect(
+      page.getByText("You're not signed in, so collections stay on this device."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Sign in to share them with a team." }).click();
+    await expect(page.getByRole("dialog", { name: "Sign in to Dispatch" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Sign in to Dispatch" });
     await expect(dialog.getByLabel("Email")).toBeFocused();

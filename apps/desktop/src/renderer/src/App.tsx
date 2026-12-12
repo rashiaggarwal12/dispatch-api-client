@@ -4,6 +4,7 @@ import type { Tab } from "../../common/schemas";
 import { AccountButton } from "./features/account/AccountButton";
 import { SignInDialog } from "./features/account/SignInDialog";
 import { Notices } from "./features/sync/Notices";
+import { SettingsDialog } from "./features/settings/SettingsDialog";
 import { SyncStatusView } from "./features/sync/SyncStatusView";
 import {
   JoinWorkspaceDialog,
@@ -14,6 +15,7 @@ import { WorkspacePanel } from "./features/workspaces/WorkspacePanel";
 import { WorkspaceSwitcher } from "./features/workspaces/WorkspaceSwitcher";
 import { startCloud } from "./lib/cloud-events";
 import { useAuthStore } from "./store/useAuthStore";
+import { useSettingsStore } from "./store/useSettingsStore";
 import { useSyncStore } from "./store/useSyncStore";
 import { Splitter } from "./components/Splitter";
 import { RequestBar } from "./features/request/RequestBar";
@@ -40,6 +42,7 @@ type Dialog =
   | { kind: "code"; tabId: string }
   | { kind: "palette" }
   | { kind: "sign-in" }
+  | { kind: "settings" }
   | { kind: "new-workspace" }
   | { kind: "join-workspace" }
   | { kind: "workspace"; workspaceId: string }
@@ -102,6 +105,7 @@ export function App(): JSX.Element {
       .info()
       .then((info) => setVersion(info.version))
       .catch(() => setVersion(""));
+    void useSettingsStore.getState().load();
     void useTabsStore.getState().init();
     const stopCloud = startCloud();
     const stopTabs = persistTabs();
@@ -166,6 +170,7 @@ export function App(): JSX.Element {
       }
       if (!mod) return;
       if (key === "k") setDialog({ kind: "palette" });
+      else if (key === ",") setDialog({ kind: "settings" });
       else if (key === "enter" && active) void useExecutionStore.getState().send(active.id);
       else if (key === "s" && active) void save(active);
       else if (key === "t") useTabsStore.getState().newTab();
@@ -217,6 +222,12 @@ export function App(): JSX.Element {
         ]
       : []),
     { id: "import", label: "Import collection or cURL…", run: () => setDialog({ kind: "import" }) },
+    {
+      id: "settings",
+      label: "Settings…",
+      hint: "Ctrl+,",
+      run: () => setDialog({ kind: "settings" }),
+    },
     ...(cloud.configured && !cloud.user
       ? [{ id: "sign-in", label: "Sign in…", run: () => setDialog({ kind: "sign-in" }) }]
       : []),
@@ -312,6 +323,15 @@ export function App(): JSX.Element {
           {layout === "vertical" ? "⬒" : "◨"}
         </button>
         <AccountButton onSignIn={() => setDialog({ kind: "sign-in" })} />
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label="Settings"
+          title="Settings (Ctrl+,)"
+          onClick={() => setDialog({ kind: "settings" })}
+        >
+          ⚙
+        </button>
       </header>
 
       <aside className={styles.sidebar} hidden={!sidebarOpen}>
@@ -321,6 +341,7 @@ export function App(): JSX.Element {
             onSection={setSection}
             onImport={() => setDialog({ kind: "import" })}
             onMoveToWorkspace={(item) => setDialog({ kind: "move-to-workspace", item })}
+            onSignIn={() => setDialog({ kind: "sign-in" })}
           />
         )}
       </aside>
@@ -421,6 +442,12 @@ export function App(): JSX.Element {
       )}
       {dialog?.kind === "import" && <ImportDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "sign-in" && <SignInDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "settings" && (
+        <SettingsDialog
+          onClose={() => setDialog(null)}
+          onSignIn={() => setDialog({ kind: "sign-in" })}
+        />
+      )}
       {dialog?.kind === "new-workspace" && <NewWorkspaceDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "join-workspace" && <JoinWorkspaceDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === "workspace" && (

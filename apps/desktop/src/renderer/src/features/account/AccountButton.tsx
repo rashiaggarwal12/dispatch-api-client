@@ -34,7 +34,7 @@ export function AccountButton({ onSignIn }: Props): JSX.Element | null {
         className={`${btn.button} ${btn.small}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account: ${cloud.user.email}`}
+        aria-label={`${cloud.user.displayName}, account ${cloud.user.email}`}
         onClick={() => setOpen(!open)}
       >
         {cloud.user.displayName}

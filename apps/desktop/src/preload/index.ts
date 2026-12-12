@@ -42,6 +42,8 @@ const api: DispatchApi = {
   settings: {
     getSession: () => ipcRenderer.invoke(IPC.settingsGetSession),
     saveSession: (session) => ipcRenderer.invoke(IPC.settingsSaveSession, session),
+    get: () => ipcRenderer.invoke(IPC.settingsGet),
+    update: (update) => ipcRenderer.invoke(IPC.settingsUpdate, update),
   },
   auth: {
     signIn: (email, password) => ipcRenderer.invoke(IPC.authSignIn, { email, password }),

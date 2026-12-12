@@ -10,6 +10,7 @@ import {
   type RequestDef,
 } from "@dispatch/shared";
 import type { Session, Tab } from "../../../common/schemas";
+import { newDefaultRequest } from "./useSettingsStore";
 
 export const SCRATCH_NAME = "Untitled request";
 
@@ -57,7 +58,7 @@ export const useTabsStore = create<TabsState>()(
       if (get().tabs.length === 0) get().newTab();
     },
 
-    newTab: (draft = newRequestDef(), name = SCRATCH_NAME) => {
+    newTab: (draft = newDefaultRequest(), name = SCRATCH_NAME) => {
       const id = newId();
       set((s) => {
         s.tabs.push({ id, itemId: null, name, draft, dirty: false });

@@ -54,7 +54,7 @@ const theme = EditorView.theme({
     color: "var(--text-muted)",
     borderRight: "1px solid var(--border)",
   },
-  ".cm-activeLine": { backgroundColor: "rgba(255,255,255,0.03)" },
+  ".cm-activeLine": { backgroundColor: "var(--hover)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent" },
   "&.cm-focused": { outline: "2px solid var(--accent)", outlineOffset: "-2px" },
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {

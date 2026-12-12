@@ -149,6 +149,7 @@ type Props = {
   onSection: (s: SidebarSection) => void;
   onImport: () => void;
   onMoveToWorkspace: (item: Item) => void;
+  onSignIn: () => void;
 };
 
 export function Sidebar({
@@ -156,6 +157,7 @@ export function Sidebar({
   onSection: setSection,
   onImport,
   onMoveToWorkspace,
+  onSignIn,
 }: Props): JSX.Element {
   useEffect(() => {
     void useTreeStore.getState().load();
@@ -180,7 +182,11 @@ export function Sidebar({
       />
       <div className={styles.body}>
         {section === "collections" && (
-          <CollectionTree onImport={onImport} onMoveToWorkspace={onMoveToWorkspace} />
+          <CollectionTree
+            onImport={onImport}
+            onMoveToWorkspace={onMoveToWorkspace}
+            onSignIn={onSignIn}
+          />
         )}
         {section === "environments" && <EnvironmentsPanel />}
         {section === "history" && <HistoryList />}

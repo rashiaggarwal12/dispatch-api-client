@@ -10,6 +10,11 @@ export function TabBar({ onClose }: Props): JSX.Element {
   const { setActive, newTab } = useTabsStore.getState();
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key === "Delete" && activeTabId) {
+      e.preventDefault();
+      onClose(activeTabId);
+      return;
+    }
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
     useTabsStore.getState().cycle(e.key === "ArrowRight" ? 1 : -1);
@@ -21,13 +26,14 @@ export function TabBar({ onClose }: Props): JSX.Element {
     <div className={styles.bar}>
       <div className={styles.tabs} role="tablist" aria-label="Open requests" onKeyDown={onKeyDown}>
         {tabs.map((t) => (
-          <div key={t.id} className={styles.tab} data-active={t.id === activeTabId}>
+          <div key={t.id} role="none" className={styles.tab} data-active={t.id === activeTabId}>
             <button
               id={`tab-${t.id}`}
               type="button"
               role="tab"
               aria-selected={t.id === activeTabId}
               tabIndex={t.id === activeTabId ? 0 : -1}
+              aria-keyshortcuts="Delete"
               className={styles.label}
               title={t.draft.url || t.name}
               onClick={() => setActive(t.id)}
@@ -45,10 +51,13 @@ export function TabBar({ onClose }: Props): JSX.Element {
                 </span>
               )}
             </button>
+            {/* Only tabs may sit in a tablist, so this is for the mouse; Delete or Ctrl+W close
+                the focused tab from the keyboard. */}
             <button
               type="button"
+              tabIndex={-1}
+              aria-hidden="true"
               className={styles.close}
-              aria-label={`Close ${t.name}`}
               title="Close (Ctrl+W)"
               onClick={() => onClose(t.id)}
             >

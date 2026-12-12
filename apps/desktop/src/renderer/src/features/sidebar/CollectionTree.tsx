@@ -13,7 +13,11 @@ import styles from "./Sidebar.module.css";
 type Pending =
   { kind: "delete"; item: Item; count: number } | { kind: "settings"; item: Item } | null;
 
-type Props = { onImport: () => void; onMoveToWorkspace: (item: Item) => void };
+type Props = {
+  onImport: () => void;
+  onMoveToWorkspace: (item: Item) => void;
+  onSignIn: () => void;
+};
 
 function RowMenu({
   item,
@@ -114,8 +118,12 @@ function RowMenu({
   );
 }
 
-export function CollectionTree({ onImport, onMoveToWorkspace }: Props): JSX.Element {
+export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props): JSX.Element {
   const signedIn = useAuthStore((s) => s.cloud.user !== null);
+  const configured = useAuthStore((s) => s.cloud.configured);
+  const workspaceName = useAuthStore(
+    (s) => s.cloud.workspaces.find((w) => w.id === s.cloud.activeId)?.name ?? null,
+  );
   const items = useTreeStore((s) => s.items);
   const loaded = useTreeStore((s) => s.loaded);
   const loadError = useTreeStore((s) => s.error);
@@ -461,8 +469,16 @@ export function CollectionTree({ onImport, onMoveToWorkspace }: Props): JSX.Elem
         <p className={styles.empty}>Loading…</p>
       ) : roots.length === 0 ? (
         <div className={styles.empty}>
-          <p>No collections yet.</p>
+          <p>{workspaceName ? `No collections in ${workspaceName} yet.` : "No collections yet."}</p>
           <p>Create one, import a Postman collection, or save a request (Ctrl+S).</p>
+          {configured && !signedIn && (
+            <p>
+              You're not signed in, so collections stay on this device.{" "}
+              <button type="button" className={btn.link} onClick={onSignIn}>
+                Sign in to share them with a team.
+              </button>
+            </p>
+          )}
         </div>
       ) : (
         <ul className={styles.list} role="tree" aria-label="Collections">

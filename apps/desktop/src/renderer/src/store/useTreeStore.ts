@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { newId, newRequestDef, type Item, type RequestDef } from "@dispatch/shared";
+import { newId, type Item, type RequestDef } from "@dispatch/shared";
 import { errorMessage } from "../lib/errors";
 import { useAuthStore } from "./useAuthStore";
+import { newDefaultRequest } from "./useSettingsStore";
 import { useTabsStore } from "./useTabsStore";
 
 type TreeState = {
@@ -94,7 +95,7 @@ export const useTreeStore = create<TreeState>()((set, get) => ({
       parentId,
       kind,
       name,
-      ...(kind === "request" ? { request: newRequestDef({ auth: { type: "inherit" } }) } : {}),
+      ...(kind === "request" ? { request: newDefaultRequest({ auth: { type: "inherit" } }) } : {}),
     });
     await get().load();
     return item;

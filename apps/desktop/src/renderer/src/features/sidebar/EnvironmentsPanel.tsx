@@ -258,12 +258,8 @@ export function EnvironmentsPanel(): JSX.Element {
               style={{ paddingLeft: 8, paddingRight: 4 }}
               data-active={active}
             >
-              <button
-                type="button"
-                className={styles.row}
-                onClick={() => setEditing(env.id)}
-                aria-label={`Edit ${env.name}`}
-              >
+              <button type="button" className={styles.row} onClick={() => setEditing(env.id)}>
+                <span className="visually-hidden">Edit </span>
                 <span className={styles.name}>{env.name}</span>
                 <span className={styles.status}>
                   {env.variables.length} var{env.variables.length === 1 ? "" : "s"}

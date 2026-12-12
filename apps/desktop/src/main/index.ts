@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, safeStorage } from "electron";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHttpApi } from "./cloud/api-client";
@@ -11,6 +11,8 @@ import { registerIpcHandlers } from "./ipc";
 import { createRegistrar } from "./ipc/validated";
 import { log, logMasker } from "./log";
 import { openLocalStore } from "./store";
+import { loadSettings } from "./settings";
+import { BASE_FONT_SIZE, DEFAULT_APP_SETTINGS, type AppSettings } from "../common/settings";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const devServerUrl = !app.isPackaged ? process.env["ELECTRON_RENDERER_URL"] : undefined;
@@ -74,6 +76,22 @@ if (!app.requestSingleInstanceLock()) {
   }
 }
 
+let settings: AppSettings = DEFAULT_APP_SETTINGS;
+
+/** Theme and font size are applied by main: the page follows `prefers-color-scheme`. */
+function applySettings(next: AppSettings): void {
+  settings = next;
+  nativeTheme.themeSource = next.theme;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(next.fontSize / BASE_FONT_SIZE);
+    mainWindow.setBackgroundColor(windowBackground());
+  }
+}
+
+function windowBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? "#16181d" : "#f6f7f9";
+}
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
@@ -82,7 +100,7 @@ function createWindow(): BrowserWindow {
     minHeight: 500,
     show: false,
     title: "Dispatch",
-    backgroundColor: "#16181d",
+    backgroundColor: windowBackground(),
     webPreferences: {
       preload: join(here, "../preload/index.cjs"),
       contextIsolation: true,
@@ -95,6 +113,9 @@ function createWindow(): BrowserWindow {
 
   win.once("ready-to-show", () => win.show());
   win.webContents.on("did-start-loading", () => onPageLoading?.());
+  win.webContents.on("did-finish-load", () => {
+    win.webContents.setZoomFactor(settings.fontSize / BASE_FONT_SIZE);
+  });
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
   });
@@ -128,6 +149,7 @@ void app
   .whenReady()
   .then(async () => {
     const store = await openLocalStore(join(app.getPath("userData"), "dispatch.db"), safeStorage);
+    applySettings(loadSettings(store));
     if (!store.secrets.persistent) {
       log.warn("secrets: OS encryption is unavailable, secrets are kept for this session only");
     }
@@ -179,6 +201,7 @@ void app
     registerIpcHandlers(handle, {
       cloud,
       onRendererReady,
+      onSettingsChanged: applySettings,
       engine,
       store,
       dialogs: createDialogs(() => mainWindow),

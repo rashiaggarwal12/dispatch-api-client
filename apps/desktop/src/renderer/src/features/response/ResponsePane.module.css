@@ -107,7 +107,7 @@
   height: 100%;
   overflow: auto;
   padding: 16px;
-  background-image: repeating-conic-gradient(#2a2e37 0% 25%, #23262e 0% 50%);
+  background-image: repeating-conic-gradient(var(--checker-a) 0% 25%, var(--checker-b) 0% 50%);
   background-size: 16px 16px;
 }
 

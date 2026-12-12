@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { defineJsonViewer, type JsonViewer, type PathCopyDetail } from "@dispatch/json-viewer";
+import { useColorScheme } from "../../lib/color-scheme";
 
 defineJsonViewer();
 
@@ -12,6 +13,7 @@ type Props = {
 /** Thin React wrapper around the framework-free <json-viewer> element. */
 export function JsonView({ data, search, onPathCopy }: Props): JSX.Element {
   const ref = useRef<JsonViewer>(null);
+  const scheme = useColorScheme();
   const onPathCopyRef = useRef(onPathCopy);
   onPathCopyRef.current = onPathCopy;
 
@@ -32,5 +34,5 @@ export function JsonView({ data, search, onPathCopy }: Props): JSX.Element {
     return () => el.removeEventListener("path-copy", listener);
   }, []);
 
-  return <json-viewer ref={ref} theme="dark" data-testid="json-viewer" />;
+  return <json-viewer ref={ref} theme={scheme} data-testid="json-viewer" />;
 }

@@ -26,6 +26,8 @@ export const IPC = {
   historyClear: "history:clear",
   settingsGetSession: "settings:get-session",
   settingsSaveSession: "settings:save-session",
+  settingsGet: "settings:get",
+  settingsUpdate: "settings:update",
   authSignIn: "auth:sign-in",
   authSignUp: "auth:sign-up",
   authSendCode: "auth:send-code",

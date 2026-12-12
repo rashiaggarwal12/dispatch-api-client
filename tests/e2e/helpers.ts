@@ -23,6 +23,8 @@ export async function launchApp(
     executablePath,
     args: [desktopDir, `--user-data-dir=${userDataDir}`, ...(opts.args ?? [])],
     env,
+    // Let the app's own theme setting decide prefers-color-scheme instead of Playwright.
+    colorScheme: null,
   });
   const page = await app.firstWindow();
   await page.waitForLoadState("domcontentloaded");
