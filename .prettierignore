@@ -1,0 +1,10 @@
+node_modules
+dist
+out
+release
+coverage
+pnpm-lock.yaml
+test-results
+playwright-report
+tests/fixtures
+project_spec.md

@@ -1,0 +1,42 @@
+:root {
+  color-scheme: dark;
+  --bg: #16181d;
+  --bg-elevated: #1e2128;
+  --bg-input: #262a33;
+  --border: #343946;
+  --text: #e6e8ee;
+  --text-muted: #9aa1b2;
+  --accent: #5b8cff;
+  --accent-text: #0b1020;
+  --status-2xx: #4fc17a;
+  --status-3xx: #5aa9ff;
+  --status-4xx: #f0a04b;
+  --status-5xx: #f0605a;
+  --danger: #f0605a;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, "SF Mono", monospace;
+  --radius: 6px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

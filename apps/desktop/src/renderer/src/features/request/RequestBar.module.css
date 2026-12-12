@@ -1,0 +1,67 @@
+.bar {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.method,
+.url,
+.button {
+  height: 34px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+}
+
+.method {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.url {
+  flex: 1;
+  padding: 0 10px;
+  font-family: var(--font-mono);
+}
+
+.button {
+  min-width: 88px;
+  padding: 0 16px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancel {
+  background: var(--bg-input);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.body {
+  margin: 0 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.body label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.body textarea {
+  min-height: 80px;
+  resize: vertical;
+  padding: 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-family: var(--font-mono);
+}

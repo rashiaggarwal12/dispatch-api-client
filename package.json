@@ -1,0 +1,39 @@
+{
+  "name": "dispatch-api-client",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @dispatch/desktop dev",
+    "dev:server": "pnpm --filter @dispatch/server dev",
+    "dev:echo": "pnpm --filter @dispatch/echo-server start",
+    "build": "pnpm -r --if-present build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --if-present typecheck && tsc -p tsconfig.json",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @dispatch/desktop build && playwright test",
+    "package": "pnpm --filter @dispatch/desktop package",
+    "db:push": "pnpm dlx supabase db push"
+  },
+  "devDependencies": {
+    "@dispatch/echo-server": "workspace:^",
+    "@dispatch/shared": "workspace:^",
+    "@eslint/js": "^9",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22",
+    "@vitest/coverage-v8": "^3",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^5",
+    "globals": "^17.15.0",
+    "prettier": "^3",
+    "typescript": "~5.7",
+    "typescript-eslint": "^8",
+    "vitest": "^3"
+  },
+  "type": "module"
+}

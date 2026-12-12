@@ -1,0 +1,23 @@
+{
+  "name": "@dispatch/echo-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "fastify": "^4",
+    "graphql": "^16",
+    "mercurius": "^14",
+    "selfsigned": "^2"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "tsx": "^4.23.15"
+  }
+}
