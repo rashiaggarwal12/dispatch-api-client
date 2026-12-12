@@ -29,6 +29,10 @@ export type AppInfo = { version: string; platform: string };
 export type DispatchApi = {
   app: {
     info: () => Promise<AppInfo>;
+    /** The version of a downloaded update waiting for a restart, if any. */
+    pendingUpdate: () => Promise<string | null>;
+    /** Restart into the downloaded update. */
+    installUpdate: () => Promise<void>;
   };
   http: {
     send: (input: SendRequestInput) => Promise<ExecutionResult>;

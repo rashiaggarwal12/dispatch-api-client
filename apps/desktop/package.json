@@ -10,9 +10,18 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "package": "electron-vite build && electron-builder --publish never"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2",
+    "electron-log": "^5.4.4",
+    "electron-updater": "^6.8.11",
+    "graphql": "^16.11",
+    "sql.js": "^1.17.0",
+    "zod": "^3"
+  },
+  "devDependencies": {
     "@codemirror/autocomplete": "^6",
     "@codemirror/commands": "^6",
     "@codemirror/lang-html": "^6",
@@ -23,30 +32,25 @@
     "@codemirror/search": "^6",
     "@codemirror/state": "^6",
     "@codemirror/view": "^6",
+    "@dispatch/echo-server": "workspace:^",
     "@dispatch/json-viewer": "workspace:^",
+    "@dispatch/server": "workspace:^",
     "@dispatch/shared": "workspace:^",
     "@lezer/highlight": "^1",
-    "@supabase/supabase-js": "^2",
-    "cm6-graphql": "^1",
-    "electron-log": "^5.4.4",
-    "graphql": "^16.11",
-    "immer": "^11.2.14",
-    "react": "^18",
-    "react-dom": "^18",
-    "sql.js": "^1.17.0",
-    "zod": "^3",
-    "zustand": "^4"
-  },
-  "devDependencies": {
-    "@dispatch/echo-server": "workspace:^",
-    "@dispatch/server": "workspace:^",
     "@types/node": "^22",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/sql.js": "^1.4",
     "@vitejs/plugin-react": "^6.3.1",
+    "cm6-graphql": "^1",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
-    "vite": "^8.4.2"
-  }
+    "immer": "^11.2.14",
+    "react": "^18",
+    "react-dom": "^18",
+    "vite": "^8.4.2",
+    "zustand": "^4"
+  },
+  "author": "Dispatch contributors"
 }

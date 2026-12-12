@@ -257,6 +257,12 @@ describe("IPC store handlers", () => {
     });
   });
 
+  it("has no update to install unless one has downloaded", async () => {
+    const { invoke } = await setup();
+    await expect(invoke(IPC.appPendingUpdate)).resolves.toBeNull();
+    await expect(invoke(IPC.appInstallUpdate)).rejects.toThrow("No update is ready to install.");
+  });
+
   it("goes through native dialogs for files", async () => {
     const { invoke, dialogs } = await setup();
     await expect(invoke(IPC.dialogPickFile)).resolves.toEqual({

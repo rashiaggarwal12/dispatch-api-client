@@ -4,6 +4,7 @@ import type { Tab } from "../../common/schemas";
 import { AccountButton } from "./features/account/AccountButton";
 import { SignInDialog } from "./features/account/SignInDialog";
 import { Notices } from "./features/sync/Notices";
+import { UpdateNotice } from "./features/update/UpdateNotice";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
 import { SyncStatusView } from "./features/sync/SyncStatusView";
 import {
@@ -361,6 +362,7 @@ export function App(): JSX.Element {
       <main className={styles.main}>
         <TabBar onClose={requestClose} />
         <Notices />
+        <UpdateNotice />
         {saveError && (
           <div role="alert" className={styles.alert}>
             Could not save: {saveError}

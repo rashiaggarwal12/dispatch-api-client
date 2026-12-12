@@ -5,6 +5,8 @@ import type { DispatchApi } from "./api-types";
 const api: DispatchApi = {
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),
+    pendingUpdate: () => ipcRenderer.invoke(IPC.appPendingUpdate),
+    installUpdate: () => ipcRenderer.invoke(IPC.appInstallUpdate),
   },
   http: {
     send: (input) => ipcRenderer.invoke(IPC.httpSend, input),

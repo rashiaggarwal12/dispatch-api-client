@@ -65,6 +65,8 @@ export type IpcDeps = {
   store: LocalStore;
   dialogs: Dialogs;
   appInfo: { version: string; platform: string };
+  /** A downloaded update, in installed builds. */
+  updates?: { pending: () => string | null; install: () => void };
   logger?: { warn: (...args: unknown[]) => void };
   /** Told about secret values about to be used, so the log can mask them. */
   onSecrets?: (values: string[]) => void;
@@ -104,6 +106,11 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
   };
 
   handle(IPC.appInfo, z.undefined(), () => deps.appInfo);
+  handle(IPC.appPendingUpdate, z.undefined(), () => deps.updates?.pending() ?? null);
+  handle(IPC.appInstallUpdate, z.undefined(), () => {
+    if (!deps.updates?.pending()) throw new Error("No update is ready to install.");
+    deps.updates.install();
+  });
 
   handle(IPC.httpSend, SendRequestInputSchema, (input) => sendRequest(deps, input));
   handle(IPC.httpCancel, CancelRequestInputSchema, (input) => engine.cancel(input.executionId));

@@ -12,6 +12,8 @@ import { createRegistrar } from "./ipc/validated";
 import { log, logMasker } from "./log";
 import { openLocalStore } from "./store";
 import { loadSettings } from "./settings";
+import { startUpdater, type UpdateControl } from "./updater";
+import electronUpdater from "electron-updater";
 import { BASE_FONT_SIZE, DEFAULT_APP_SETTINGS, type AppSettings } from "../common/settings";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -197,11 +199,27 @@ void app
     });
     if (!cloudConfig) log.info("sync: not configured in this build, running local-only");
 
+    let pendingUpdate: string | null = null;
+    const updates: UpdateControl | null = startUpdater({
+      updater: electronUpdater.autoUpdater,
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      env: process.env,
+      logger: log,
+      onReady: (version) => {
+        pendingUpdate = version;
+        send("update:ready", version);
+      },
+    });
+
     const handle = createRegistrar(ipcMain, { isTrustedSender: isAppUrl, logger: log });
     registerIpcHandlers(handle, {
       cloud,
       onRendererReady,
       onSettingsChanged: applySettings,
+      updates: updates
+        ? { pending: () => pendingUpdate, install: () => updates.installNow() }
+        : undefined,
       engine,
       store,
       dialogs: createDialogs(() => mainWindow),
@@ -211,6 +229,7 @@ void app
     });
     app.on("will-quit", () => {
       cloud.engine.stop();
+      updates?.stop();
       supabase?.realtime.close();
       store.db.close();
     });

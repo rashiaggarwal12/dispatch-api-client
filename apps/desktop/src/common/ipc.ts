@@ -5,6 +5,8 @@ export const IPC = {
   httpFetchSchema: "http:fetch-schema",
   httpCachedSchema: "http:cached-schema",
   appInfo: "app:info",
+  appPendingUpdate: "app:pending-update",
+  appInstallUpdate: "app:install-update",
   itemsList: "items:list",
   itemsGet: "items:get",
   itemsSave: "items:save",
@@ -61,6 +63,7 @@ export const EVENT_NAMES = [
   "workspaces:changed",
   "remote:updated",
   "invite:result",
+  "update:ready",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 

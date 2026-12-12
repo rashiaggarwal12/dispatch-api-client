@@ -1,0 +1,40 @@
+# Installers: NSIS (Windows), DMG (macOS), AppImage (Linux).
+appId: app.dispatch.desktop
+productName: Dispatch
+copyright: Copyright © Dispatch contributors
+# The workspace package is "@dispatch/desktop"; installed apps use a plain name (install folder,
+# executable and user data folder).
+extraMetadata:
+  name: dispatch
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+protocols:
+  - name: Dispatch invite link
+    schemes:
+      - dispatch
+win:
+  target: nsis
+  icon: build/icon.png
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Dispatch-Setup-${version}.${ext}
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+dmg:
+  artifactName: Dispatch-${version}-${arch}.${ext}
+linux:
+  target: AppImage
+  category: Development
+  icon: build/icon.png
+appImage:
+  artifactName: Dispatch-${version}-${arch}.${ext}
+# Updates come from GitHub Releases. The release workflow adds the publish settings
+# (-c.publish.provider=github with the repository's owner and name); local builds have
+# none, so they never look for updates.
