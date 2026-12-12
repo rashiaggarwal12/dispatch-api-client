@@ -213,13 +213,15 @@ export class MemoryRepository implements Repository {
           }
           return out;
         },
-        nextSeq: async () => ++this.state.seq,
-        writeRow: async (row, userId) => {
-          this.state.rows.set(key(row.entity, row.id), {
-            ...structuredClone(row),
-            updatedBy: userId,
-            workspaceId: row.data.workspaceId,
-          } as StoredRow);
+        nextSeqs: async (n) => Array.from({ length: n }, () => ++this.state.seq),
+        writeRows: async (rows, userId) => {
+          for (const row of rows) {
+            this.state.rows.set(key(row.entity, row.id), {
+              ...structuredClone(row),
+              updatedBy: userId,
+              workspaceId: row.data.workspaceId,
+            } as StoredRow);
+          }
         },
         addEvent: async (e) => {
           this.state.events.push({

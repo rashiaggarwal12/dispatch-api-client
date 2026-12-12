@@ -1,3 +1,4 @@
+import { describeSync } from "../../src/renderer/src/store/useSyncStore";
 import { describe, expect, it } from "vitest";
 import { MASK, newId, newKeyValue, newRequestDef, type Item } from "@dispatch/shared";
 import { errorMessage } from "../../src/renderer/src/lib/errors";
@@ -150,5 +151,23 @@ describe("small helpers", () => {
     expect(graphqlErrors({ errors: "nope" })).toEqual([]);
     expect(graphqlErrors([1])).toEqual([]);
     expect(graphqlErrors(null)).toEqual([]);
+  });
+});
+
+describe("describeSync", () => {
+  const base = { lastSyncedAt: null, pending: 0, message: null };
+  const now = Date.parse("2026-01-01T12:00:00Z");
+  it.each([
+    [{ ...base, state: "signed-out" }, "Local only"],
+    [{ ...base, state: "offline" }, "Offline"],
+    [{ ...base, state: "offline", pending: 3 }, "Offline · 3 changes pending"],
+    [{ ...base, state: "syncing" }, "Syncing…"],
+    [{ ...base, state: "error", message: "x" }, "Sync error"],
+    [{ ...base, state: "synced", pending: 1 }, "1 change pending"],
+    [{ ...base, state: "synced", lastSyncedAt: "2026-01-01T11:59:50Z" }, "Synced just now"],
+    [{ ...base, state: "synced", lastSyncedAt: "2026-01-01T11:58:00Z" }, "Synced 2 min ago"],
+    [{ ...base, state: "synced", lastSyncedAt: "2026-01-01T09:00:00Z" }, "Synced 3 h ago"],
+  ] as const)("%o → %s", (status, text) => {
+    expect(describeSync(status, now)).toBe(text);
   });
 });

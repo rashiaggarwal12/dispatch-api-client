@@ -1,10 +1,14 @@
 import { create } from "zustand";
 import { newId, newRequestDef, type Item, type RequestDef } from "@dispatch/shared";
 import { errorMessage } from "../lib/errors";
+import { useAuthStore } from "./useAuthStore";
 import { useTabsStore } from "./useTabsStore";
 
 type TreeState = {
+  /** The tree of the workspace being shown. */
   items: Item[];
+  /** Items of every workspace on this device (open tabs may belong to another one). */
+  allItems: Item[];
   loaded: boolean;
   error: string | null;
   load: () => Promise<void>;
@@ -26,14 +30,21 @@ const message = errorMessage;
 /** A cache of the local item tree (collections, folders and requests). */
 export const useTreeStore = create<TreeState>()((set, get) => ({
   items: [],
+  allItems: [],
   loaded: false,
   error: null,
 
   load: async () => {
     try {
-      const items = await window.api.items.list();
-      set({ items, loaded: true, error: null });
-      useTabsStore.getState().syncWithTree(items);
+      const all = await window.api.items.list();
+      const activeId = useAuthStore.getState().cloud.activeId;
+      set({
+        items: all.filter((i) => i.workspaceId === activeId),
+        allItems: all,
+        loaded: true,
+        error: null,
+      });
+      useTabsStore.getState().syncWithTree(all);
     } catch (err) {
       set({ loaded: true, error: message(err) });
     }

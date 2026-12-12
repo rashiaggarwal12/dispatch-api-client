@@ -65,16 +65,16 @@ export async function push(
   user: AuthUser,
   req: PushRequest,
 ): Promise<PushResponse> {
-  await requireRole(repo, req.workspaceId, user.id, "editor");
+  const [, profiles] = await Promise.all([
+    requireRole(repo, req.workspaceId, user.id, "editor"),
+    repo.getProfiles([user.id]),
+  ]);
   validate(req);
-  const [profile] = await repo.getProfiles([user.id]);
-  const actor = profile?.displayName ?? user.email.split("@")[0] ?? "Someone";
+  const actor = profiles[0]?.displayName ?? user.email.split("@")[0] ?? "Someone";
 
   return repo.syncTransaction(req.workspaceId, async (tx) => {
     const itemIds = req.changes.filter((c) => c.entity === "item").map((c) => c.id);
     const envIds = req.changes.filter((c) => c.entity === "environment").map((c) => c.id);
-    const items = await tx.getRows("item", itemIds);
-    const envs = await tx.getRows("environment", envIds);
 
     // Parents must be folders or collections of the same workspace, in this push or stored.
     const batchParents = new Map(
@@ -89,14 +89,22 @@ export async function push(
         ),
       ),
     ];
-    const storedParents = await tx.getRows("item", missing);
+    // One round trip: the rows, the stored parents and enough seq numbers for every change.
+    const [items, envs, seqs] = await Promise.all([
+      tx.getRows("item", [...new Set([...itemIds, ...missing])]),
+      tx.getRows("environment", envIds),
+      tx.nextSeqs(req.changes.length),
+    ]);
+    const storedParents = items;
 
     req.changes.forEach((c, i) => {
       const existing = (c.entity === "item" ? items : envs).get(c.id);
       if (existing && existing.workspaceId !== req.workspaceId) {
         throw invalid(i, "id", "This id belongs to another workspace.");
       }
-      if (c.entity === "item" && c.data.parentId && !c.deleted) {
+      // A change that will come back as a conflict isn't applied, so its parent doesn't matter.
+      const conflicts = existing !== undefined && existing.version !== c.baseVersion;
+      if (c.entity === "item" && c.data.parentId && !c.deleted && !conflicts) {
         const inBatch = batchParents.get(c.data.parentId);
         const stored = storedParents.get(c.data.parentId);
         const parentKind =
@@ -119,6 +127,7 @@ export async function push(
 
     const response: PushResponse = { applied: [], conflicts: [] };
     const done: { change: SyncChange; created: boolean }[] = [];
+    const rows: ServerRow[] = [];
     let maxSeq = 0;
     for (const change of req.changes) {
       const existing: StoredRow | undefined = (change.entity === "item" ? items : envs).get(
@@ -135,7 +144,7 @@ export async function push(
         });
         continue;
       }
-      const seq = await tx.nextSeq();
+      const seq = seqs.shift() as number;
       const version = (existing?.version ?? 0) + 1;
       const row = {
         entity: change.entity,
@@ -147,18 +156,22 @@ export async function push(
         updatedBy: user.id,
         data: change.data,
       } as ServerRow;
-      await tx.writeRow(row, user.id);
+      rows.push(row);
       response.applied.push({ id: change.id, entity: change.entity, version, seq });
       done.push({ change, created: !existing });
       maxSeq = Math.max(maxSeq, seq);
     }
     if (done.length > 0) {
-      await tx.addEvent({
-        workspaceId: req.workspaceId,
-        seq: maxSeq,
-        actorId: user.id,
-        summary: summarize(actor, done),
-      });
+      // The writes and the activity event share a round trip.
+      await Promise.all([
+        tx.writeRows(rows, user.id),
+        tx.addEvent({
+          workspaceId: req.workspaceId,
+          seq: maxSeq,
+          actorId: user.id,
+          summary: summarize(actor, done),
+        }),
+      ]);
     }
     return response;
   });

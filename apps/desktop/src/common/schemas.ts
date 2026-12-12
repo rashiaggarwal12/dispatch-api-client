@@ -123,3 +123,37 @@ export const CachedSchemaInputSchema = z.object({ url: z.string().max(10_000) })
 
 export type GraphqlSchemaResult =
   { ok: true; fetchedAt: string; introspection: unknown } | { ok: false; message: string };
+
+const Email = z.string().trim().toLowerCase().email().max(320);
+const Uuid = z.string().uuid();
+const WorkspaceName = z.string().trim().min(1, "name must be 1–100 characters").max(100);
+
+export const SignInInputSchema = z.object({ email: Email, password: z.string().min(1).max(200) });
+export const SignUpInputSchema = z.object({
+  email: Email,
+  password: z.string().min(8, "Use at least 8 characters.").max(200),
+});
+export const SendCodeInputSchema = z.object({ email: Email });
+export const VerifyCodeInputSchema = z.object({
+  email: Email,
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6,10}$/, "Enter the code from the email."),
+});
+export const SetActiveWorkspaceInputSchema = z.object({ id: Uuid.nullable() });
+export const CreateWorkspaceInputSchema = z.object({ name: WorkspaceName });
+export const RenameWorkspaceInputSchema = z.object({ id: Uuid, name: WorkspaceName });
+export const InviteInputSchema = z.object({
+  workspaceId: Uuid,
+  email: Email,
+  role: z.enum(["editor", "viewer"]),
+});
+export const AcceptInviteInputSchema = z.object({ link: z.string().trim().min(1).max(2000) });
+export const SetRoleInputSchema = z.object({
+  workspaceId: Uuid,
+  userId: Uuid,
+  role: z.enum(["owner", "editor", "viewer"]),
+});
+export const MemberInputSchema = z.object({ workspaceId: Uuid, userId: Uuid });
+export const MoveCollectionInputSchema = z.object({ collectionId: Uuid, workspaceId: Uuid });

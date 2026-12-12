@@ -3,6 +3,7 @@ import type { Item } from "@dispatch/shared";
 import { Modal } from "../../components/Modal";
 import { errorMessage } from "../../lib/errors";
 import { dropTarget, type DropSpot } from "../../lib/tree";
+import { useAuthStore } from "../../store/useAuthStore";
 import { useTabsStore } from "../../store/useTabsStore";
 import { useTreeStore } from "../../store/useTreeStore";
 import btn from "../../components/Button.module.css";
@@ -12,14 +13,17 @@ import styles from "./Sidebar.module.css";
 type Pending =
   { kind: "delete"; item: Item; count: number } | { kind: "settings"; item: Item } | null;
 
-type Props = { onImport: () => void };
+type Props = { onImport: () => void; onMoveToWorkspace: (item: Item) => void };
 
 function RowMenu({
   item,
   onAction,
+  canMove,
 }: {
   item: Item;
   onAction: (action: string) => void;
+  /** Offer "Move to workspace" (Personal collections, signed in). */
+  canMove: boolean;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -52,6 +56,7 @@ function RowMenu({
                 ["export-postman", "Export as Postman v2.1…"],
               ] as [string, string][])
             : []),
+          ...(canMove ? ([["move-to-workspace", "Move to workspace…"]] as [string, string][]) : []),
           ["delete", "Delete…"],
         ];
 
@@ -109,7 +114,8 @@ function RowMenu({
   );
 }
 
-export function CollectionTree({ onImport }: Props): JSX.Element {
+export function CollectionTree({ onImport, onMoveToWorkspace }: Props): JSX.Element {
+  const signedIn = useAuthStore((s) => s.cloud.user !== null);
   const items = useTreeStore((s) => s.items);
   const loaded = useTreeStore((s) => s.loaded);
   const loadError = useTreeStore((s) => s.error);
@@ -187,6 +193,9 @@ export function CollectionTree({ onImport }: Props): JSX.Element {
           });
           if (saved) setNotice(`Exported ${item.name}.`);
         });
+        break;
+      case "move-to-workspace":
+        onMoveToWorkspace(item);
         break;
       case "delete": {
         const count = countSubtree(item.id);
@@ -330,7 +339,7 @@ export function CollectionTree({ onImport }: Props): JSX.Element {
                 {renderName(item)}
               </button>
             )}
-            <RowMenu item={item} onAction={(a) => onAction(item, a)} />
+            <RowMenu item={item} canMove={false} onAction={(a) => onAction(item, a)} />
           </div>
         </li>
       );
@@ -373,7 +382,11 @@ export function CollectionTree({ onImport }: Props): JSX.Element {
               {renderName(item)}
             </button>
           )}
-          <RowMenu item={item} onAction={(a) => onAction(item, a)} />
+          <RowMenu
+            item={item}
+            canMove={signedIn && item.kind === "collection" && item.workspaceId === null}
+            onAction={(a) => onAction(item, a)}
+          />
         </div>
         {isOpen &&
           (kids.length > 0 ? (

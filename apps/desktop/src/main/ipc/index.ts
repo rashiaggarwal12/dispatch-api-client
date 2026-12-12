@@ -5,6 +5,7 @@ import {
   SendRequestInputSchema,
   type Item,
 } from "@dispatch/shared";
+import { SIGNED_OUT_STATE, type SyncStatus } from "../../common/cloud";
 import { IPC } from "../../common/ipc";
 import {
   CachedSchemaInputSchema,
@@ -22,10 +23,23 @@ import {
   SaveItemInputSchema,
   SessionSchema,
   SetActiveEnvironmentInputSchema,
+  AcceptInviteInputSchema,
+  CreateWorkspaceInputSchema,
+  InviteInputSchema,
+  MemberInputSchema,
+  MoveCollectionInputSchema,
+  RenameWorkspaceInputSchema,
+  SendCodeInputSchema,
+  SetActiveWorkspaceInputSchema,
+  SetRoleInputSchema,
+  SignInInputSchema,
+  SignUpInputSchema,
+  VerifyCodeInputSchema,
   type EnvironmentsState,
   type PickedFile,
   type Session,
 } from "../../common/schemas";
+import type { CloudService } from "../cloud/service";
 import type { HttpEngine } from "../http/engine";
 import { cachedSchema, fetchSchema } from "../http/graphql-schema";
 import { sendRequest } from "../http/send";
@@ -52,12 +66,38 @@ export type IpcDeps = {
   logger?: { warn: (...args: unknown[]) => void };
   /** Told about secret values about to be used, so the log can mask them. */
   onSecrets?: (values: string[]) => void;
+  /** Accounts, workspaces and sync. Without it the app is local-only. */
+  cloud?: CloudService;
+  /** The page asked for the workspace state, which it does once it listens for events. */
+  onRendererReady?: () => void;
 };
 
 const EMPTY_SESSION: Session = { tabs: [], activeTabId: null };
 
 export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): void {
-  const { engine, store, dialogs } = deps;
+  const { engine, store, dialogs, cloud } = deps;
+
+  /** The workspace being shown (null = Personal). */
+  const scope = (): string | null => cloud?.activeId() ?? null;
+  /** Edits in a workspace need the editor role; Personal data is always editable. */
+  const guard = (workspaceId: string | null): void => {
+    if (workspaceId === null) return;
+    if (!cloud) throw new Error("Sign in to edit workspace data.");
+    cloud.assertCanEdit(workspaceId);
+  };
+  /** Run an edit in `workspaceId`, then let sync know. */
+  const edit = <T>(workspaceId: string | null, fn: () => T): T => {
+    guard(workspaceId);
+    const result = fn();
+    if (workspaceId !== null) cloud?.engine.notifyLocalChange(workspaceId);
+    return result;
+  };
+  const itemWs = (id: string): string | null => store.items.get(id)?.workspaceId ?? null;
+  const envWs = (id: string): string | null => store.environments.get(id)?.workspaceId ?? null;
+  const needCloud = (): CloudService => {
+    if (!cloud) throw new Error("Sync isn't set up in this build.");
+    return cloud;
+  };
 
   handle(IPC.appInfo, z.undefined(), () => deps.appInfo);
 
@@ -68,10 +108,18 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
 
   handle(IPC.itemsList, z.undefined(), () => store.items.list());
   handle(IPC.itemsGet, IdInputSchema, (input) => store.items.get(input.id) ?? null);
-  handle(IPC.itemsSave, SaveItemInputSchema, (item) => store.items.save(item));
-  handle(IPC.itemsCreateCollection, CreateCollectionInputSchema, (input) =>
-    store.items.createCollection(input.name),
-  );
+  handle(IPC.itemsSave, SaveItemInputSchema, (item) => {
+    const target = item.parentId ? itemWs(item.parentId) : item.workspaceId;
+    const existing = store.items.get(item.id);
+    if (existing && existing.workspaceId !== target) {
+      throw new Error("Items can't be moved between workspaces this way. Use Move to workspace.");
+    }
+    return edit(target, () => store.items.save({ ...item, workspaceId: target }));
+  });
+  handle(IPC.itemsCreateCollection, CreateCollectionInputSchema, (input) => {
+    const ws = scope();
+    return edit(ws, () => store.items.createCollection(input.name, ws));
+  });
   handle(IPC.itemsCreate, CreateItemInputSchema, (input) => {
     const item: Item = {
       id: newId(),
@@ -89,11 +137,17 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
     if (input.kind === "request" && !input.request) {
       throw new Error("A new request needs its request details.");
     }
-    return store.items.save(item);
+    return edit(item.workspaceId, () => store.items.save(item));
   });
-  handle(IPC.itemsMove, MoveItemInputSchema, (input) => store.items.move(input));
-  handle(IPC.itemsDelete, IdInputSchema, (input) => store.items.delete(input.id));
-  handle(IPC.itemsDuplicate, IdInputSchema, (input) => store.items.duplicate(input.id));
+  handle(IPC.itemsMove, MoveItemInputSchema, (input) =>
+    edit(itemWs(input.id), () => store.items.move(input)),
+  );
+  handle(IPC.itemsDelete, IdInputSchema, (input) =>
+    edit(itemWs(input.id), () => store.items.delete(input.id)),
+  );
+  handle(IPC.itemsDuplicate, IdInputSchema, (input) =>
+    edit(itemWs(input.id), () => store.items.duplicate(input.id)),
+  );
 
   const envState = (): EnvironmentsState => {
     const globals = store.environments.globals();
@@ -105,17 +159,39 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
     };
   };
   handle(IPC.environmentsState, z.undefined(), envState);
-  handle(IPC.environmentsCreate, CreateEnvironmentInputSchema, (input) =>
-    store.environments.create(input.name),
+  handle(IPC.environmentsCreate, CreateEnvironmentInputSchema, (input) => {
+    const ws = scope();
+    return edit(ws, () => store.environments.create(input.name, ws));
+  });
+  handle(IPC.environmentsSave, SaveEnvironmentInputSchema, (env) => {
+    const existing = store.environments.get(env.id);
+    const ws = existing ? existing.workspaceId : env.workspaceId;
+    if (existing && existing.workspaceId !== env.workspaceId) {
+      throw new Error("An environment can't be moved to another workspace.");
+    }
+    return edit(ws, () => store.environments.save(env));
+  });
+  handle(IPC.environmentsDelete, IdInputSchema, (input) =>
+    edit(envWs(input.id), () => store.environments.delete(input.id)),
   );
-  handle(IPC.environmentsSave, SaveEnvironmentInputSchema, (env) => store.environments.save(env));
-  handle(IPC.environmentsDelete, IdInputSchema, (input) => store.environments.delete(input.id));
   handle(IPC.environmentsSetActive, SetActiveEnvironmentInputSchema, (input) =>
     store.environments.setActiveId(input.id),
   );
 
-  handle(IPC.importFile, z.undefined(), () => importFile(store, dialogs));
-  handle(IPC.importText, ImportTextInputSchema, (input) => importText(store, input.text));
+  handle(IPC.importFile, z.undefined(), async () => {
+    const ws = scope();
+    guard(ws);
+    const outcome = await importFile(store, dialogs, ws);
+    if (outcome?.kind === "collection" && ws) cloud?.engine.notifyLocalChange(ws);
+    return outcome;
+  });
+  handle(IPC.importText, ImportTextInputSchema, (input) => {
+    const ws = scope();
+    guard(ws);
+    const outcome = importText(store, input.text, ws);
+    if (outcome.kind === "collection" && ws) cloud?.engine.notifyLocalChange(ws);
+    return outcome;
+  });
   handle(IPC.exportCollection, ExportInputSchema, (input) =>
     exportCollection(store, dialogs, input),
   );
@@ -129,6 +205,55 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
     return parsed.success ? parsed.data : EMPTY_SESSION;
   });
   handle(IPC.settingsSaveSession, SessionSchema, (session) => store.kv.set(SESSION_KEY, session));
+
+  handle(IPC.authSignIn, SignInInputSchema, (i) => needCloud().signIn(i.email, i.password));
+  handle(IPC.authSignUp, SignUpInputSchema, (i) => needCloud().signUp(i.email, i.password));
+  handle(IPC.authSendCode, SendCodeInputSchema, (i) => needCloud().sendCode(i.email));
+  handle(IPC.authVerifyCode, VerifyCodeInputSchema, (i) => needCloud().verifyCode(i.email, i.code));
+  handle(IPC.authSignOut, z.undefined(), () => needCloud().signOut());
+
+  handle(IPC.workspacesState, z.undefined(), () => {
+    deps.onRendererReady?.();
+    return cloud ? cloud.state() : SIGNED_OUT_STATE;
+  });
+  handle(IPC.workspacesRefresh, z.undefined(), () => needCloud().refresh());
+  handle(IPC.workspacesSetActive, SetActiveWorkspaceInputSchema, (i) =>
+    needCloud().setActive(i.id),
+  );
+  handle(IPC.workspacesCreate, CreateWorkspaceInputSchema, (i) =>
+    needCloud().createWorkspace(i.name),
+  );
+  handle(IPC.workspacesRename, RenameWorkspaceInputSchema, (i) =>
+    needCloud().renameWorkspace(i.id, i.name),
+  );
+  handle(IPC.workspacesDelete, IdInputSchema, (i) => needCloud().deleteWorkspace(i.id));
+  handle(IPC.workspacesInvite, InviteInputSchema, (i) =>
+    needCloud().createInvite(i.workspaceId, i.email, i.role),
+  );
+  handle(IPC.workspacesAcceptInvite, AcceptInviteInputSchema, (i) =>
+    needCloud().acceptInvite(i.link),
+  );
+  handle(IPC.workspacesSetRole, SetRoleInputSchema, (i) =>
+    needCloud().setMemberRole(i.workspaceId, i.userId, i.role),
+  );
+  handle(IPC.workspacesRemoveMember, MemberInputSchema, (i) =>
+    needCloud().removeMember(i.workspaceId, i.userId),
+  );
+  handle(IPC.workspacesOverview, IdInputSchema, (i) => needCloud().overview(i.id));
+  handle(IPC.workspacesMoveCollection, MoveCollectionInputSchema, (i) =>
+    needCloud().moveCollection(i.collectionId, i.workspaceId),
+  );
+  handle(IPC.syncStatus, z.undefined(), () =>
+    cloud
+      ? cloud.engine.getStatus()
+      : ({
+          state: "signed-out",
+          lastSyncedAt: null,
+          pending: 0,
+          message: null,
+        } satisfies SyncStatus),
+  );
+  handle(IPC.syncNow, z.undefined(), () => needCloud().engine.syncNow());
 
   handle(IPC.dialogPickFile, z.undefined(), () => dialogs.pickFile());
   handle(IPC.dialogSaveBody, SaveBodyInputSchema, (input) =>

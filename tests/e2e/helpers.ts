@@ -14,13 +14,14 @@ export function newUserDataDir(): string {
 
 export async function launchApp(
   userDataDir = newUserDataDir(),
+  opts: { args?: string[]; env?: Record<string, string> } = {},
 ): Promise<{ app: ElectronApplication; page: Page }> {
   const executablePath = requireFromDesktop("electron") as unknown as string;
-  const env = { ...process.env } as Record<string, string>;
+  const env = { ...process.env, ...opts.env } as Record<string, string>;
   delete env["ELECTRON_RENDERER_URL"];
   const app = await electron.launch({
     executablePath,
-    args: [desktopDir, `--user-data-dir=${userDataDir}`],
+    args: [desktopDir, `--user-data-dir=${userDataDir}`, ...(opts.args ?? [])],
     env,
   });
   const page = await app.firstWindow();

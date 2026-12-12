@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Item } from "@dispatch/shared";
 import type { Tab } from "../../common/schemas";
+import { AccountButton } from "./features/account/AccountButton";
+import { SignInDialog } from "./features/account/SignInDialog";
+import { Notices } from "./features/sync/Notices";
+import { SyncStatusView } from "./features/sync/SyncStatusView";
+import {
+  JoinWorkspaceDialog,
+  MoveToWorkspaceDialog,
+  NewWorkspaceDialog,
+} from "./features/workspaces/WorkspaceDialogs";
+import { WorkspacePanel } from "./features/workspaces/WorkspacePanel";
+import { WorkspaceSwitcher } from "./features/workspaces/WorkspaceSwitcher";
+import { startCloud } from "./lib/cloud-events";
+import { useAuthStore } from "./store/useAuthStore";
+import { useSyncStore } from "./store/useSyncStore";
 import { Splitter } from "./components/Splitter";
 import { RequestBar } from "./features/request/RequestBar";
 import { RequestEditor } from "./features/request/RequestEditor";
@@ -24,6 +39,11 @@ type Dialog =
   | { kind: "import" }
   | { kind: "code"; tabId: string }
   | { kind: "palette" }
+  | { kind: "sign-in" }
+  | { kind: "new-workspace" }
+  | { kind: "join-workspace" }
+  | { kind: "workspace"; workspaceId: string }
+  | { kind: "move-to-workspace"; item: Item }
   | null;
 
 function EnvSelector(): JSX.Element {
@@ -83,8 +103,21 @@ export function App(): JSX.Element {
       .then((info) => setVersion(info.version))
       .catch(() => setVersion(""));
     void useTabsStore.getState().init();
-    return persistTabs();
+    const stopCloud = startCloud();
+    const stopTabs = persistTabs();
+    return () => {
+      stopCloud();
+      stopTabs();
+    };
   }, []);
+
+  // An invite opened while signed out asks for sign-in.
+  const pendingInvite = useAuthStore((s) => s.cloud.pendingInvite);
+  const signedIn = useAuthStore((s) => s.cloud.user !== null);
+  useEffect(() => {
+    if (pendingInvite && !signedIn) setDialog((d) => d ?? { kind: "sign-in" });
+  }, [pendingInvite, signedIn]);
+  const cloud = useAuthStore((s) => s.cloud);
 
   const finishClose = useCallback((tabId: string) => {
     useTabsStore.getState().closeTab(tabId);
@@ -184,6 +217,35 @@ export function App(): JSX.Element {
         ]
       : []),
     { id: "import", label: "Import collection or cURL…", run: () => setDialog({ kind: "import" }) },
+    ...(cloud.configured && !cloud.user
+      ? [{ id: "sign-in", label: "Sign in…", run: () => setDialog({ kind: "sign-in" }) }]
+      : []),
+    ...(cloud.user
+      ? [
+          { id: "sync-now", label: "Sync now", run: () => void useSyncStore.getState().syncNow() },
+          {
+            id: "ws-personal",
+            label: "Workspace: Personal",
+            run: () => void useAuthStore.getState().setActive(null),
+          },
+          ...cloud.workspaces.map((w) => ({
+            id: `ws-${w.id}`,
+            label: `Workspace: ${w.name}`,
+            run: () => void useAuthStore.getState().setActive(w.id),
+          })),
+          {
+            id: "ws-new",
+            label: "New workspace…",
+            run: () => setDialog({ kind: "new-workspace" }),
+          },
+          {
+            id: "ws-join",
+            label: "Join workspace with invite link…",
+            run: () => setDialog({ kind: "join-workspace" }),
+          },
+          { id: "sign-out", label: "Sign out", run: () => void useAuthStore.getState().signOut() },
+        ]
+      : []),
     { id: "collections", label: "Show collections", run: () => showSection("collections") },
     { id: "environments", label: "Show environments", run: () => showSection("environments") },
     { id: "history", label: "Show history", run: () => showSection("history") },
@@ -232,6 +294,13 @@ export function App(): JSX.Element {
           Search requests and actions <kbd>Ctrl+K</kbd>
         </button>
         <span className={styles.spacer} />
+        <WorkspaceSwitcher
+          onNew={() => setDialog({ kind: "new-workspace" })}
+          onJoin={() => setDialog({ kind: "join-workspace" })}
+          onSettings={() =>
+            cloud.activeId && setDialog({ kind: "workspace", workspaceId: cloud.activeId })
+          }
+        />
         <EnvSelector />
         <button
           type="button"
@@ -242,6 +311,7 @@ export function App(): JSX.Element {
         >
           {layout === "vertical" ? "⬒" : "◨"}
         </button>
+        <AccountButton onSignIn={() => setDialog({ kind: "sign-in" })} />
       </header>
 
       <aside className={styles.sidebar} hidden={!sidebarOpen}>
@@ -250,6 +320,7 @@ export function App(): JSX.Element {
             section={section}
             onSection={setSection}
             onImport={() => setDialog({ kind: "import" })}
+            onMoveToWorkspace={(item) => setDialog({ kind: "move-to-workspace", item })}
           />
         )}
       </aside>
@@ -268,6 +339,7 @@ export function App(): JSX.Element {
 
       <main className={styles.main}>
         <TabBar onClose={requestClose} />
+        <Notices />
         {saveError && (
           <div role="alert" className={styles.alert}>
             Could not save: {saveError}
@@ -326,7 +398,7 @@ export function App(): JSX.Element {
       </main>
 
       <footer className={styles.statusbar}>
-        <span>Offline · local workspace</span>
+        <SyncStatusView />
         {tab && <UnresolvedWarning tab={tab} />}
         <span className={styles.spacer} />
         <span>{version && `v${version}`}</span>
@@ -348,6 +420,15 @@ export function App(): JSX.Element {
         />
       )}
       {dialog?.kind === "import" && <ImportDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "sign-in" && <SignInDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "new-workspace" && <NewWorkspaceDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "join-workspace" && <JoinWorkspaceDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "workspace" && (
+        <WorkspacePanel workspaceId={dialog.workspaceId} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === "move-to-workspace" && (
+        <MoveToWorkspaceDialog item={dialog.item} onClose={() => setDialog(null)} />
+      )}
       {dialog?.kind === "code" && dialogTab && (
         <CodeSnippetDialog tab={dialogTab} onClose={() => setDialog(null)} />
       )}

@@ -53,9 +53,10 @@ export type StoredRow = ServerRow & { workspaceId: string };
 export type SyncTx = {
   /** Current rows (locked for update) of the given ids. */
   getRows: (entity: SyncEntity, ids: readonly string[]) => Promise<Map<string, StoredRow>>;
-  nextSeq: () => Promise<number>;
-  /** Insert or update a row. */
-  writeRow: (row: ServerRow, userId: string) => Promise<void>;
+  /** `n` new seq numbers, ascending. Unused ones just leave gaps. */
+  nextSeqs: (n: number) => Promise<number[]>;
+  /** Insert or update rows. */
+  writeRows: (rows: ServerRow[], userId: string) => Promise<void>;
   addEvent: (event: {
     workspaceId: string;
     seq: number;

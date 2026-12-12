@@ -78,6 +78,38 @@ describe.skipIf(!url)("PostgresRepository against Supabase", () => {
     expect((await repo.listActivity(ws.id, 10))[0]?.summary).toMatch(/synced 4 changes$/);
   });
 
+  it("lets members read their workspace through RLS, and no client write", async () => {
+    const [owner, outsider] = users;
+    const ws = await repo.createWorkspace("RLS", owner.id);
+    workspaces.push(ws.id);
+    await push(repo, owner, { workspaceId: ws.id, changes: [collectionChange(ws.id, "Visible")] });
+
+    /** Run a query the way PostgREST and Realtime do for a signed-in user. */
+    const asUser = <T>(id: string, fn: (tx: postgres.TransactionSql) => Promise<T>) =>
+      admin.begin(async (tx) => {
+        await tx`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: id, role: "authenticated" })}, true)`;
+        await tx`SET LOCAL ROLE authenticated`;
+        return fn(tx);
+      });
+    const count = (id: string, table: string) =>
+      asUser(id, async (tx) => {
+        const [r] = await tx<{ n: number }[]>`
+          SELECT count(*)::int AS n FROM ${tx(table)} WHERE workspace_id = ${ws.id}`;
+        return r?.n;
+      });
+
+    expect(await count(owner.id, "items")).toBe(1);
+    expect(await count(owner.id, "sync_events")).toBe(1);
+    expect(await count(outsider.id, "items")).toBe(0);
+    expect(await count(outsider.id, "sync_events")).toBe(0);
+    await expect(
+      asUser(owner.id, (tx) => tx`UPDATE items SET name = 'hacked' WHERE workspace_id = ${ws.id}`),
+    ).rejects.toThrow(/permission denied/);
+    await expect(asUser(owner.id, (tx) => tx`SELECT * FROM invites`)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
   it("gives concurrent pushes distinct, ordered seq numbers", async () => {
     const [owner] = users;
     const ws = await repo.createWorkspace("Concurrency", owner.id);

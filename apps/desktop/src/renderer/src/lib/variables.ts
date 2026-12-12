@@ -54,7 +54,7 @@ export function buildContext(
 
 /** The variable context for a tab's request, kept up to date with the stores. */
 export function useVariableContext(itemId: string | null | undefined): VariableContext {
-  const items = useTreeStore((s) => s.items);
+  const items = useTreeStore((s) => s.allItems);
   const environments = useEnvStore((s) => s.environments);
   const activeId = useEnvStore((s) => s.activeId);
   const globalsId = useEnvStore((s) => s.globalsId);

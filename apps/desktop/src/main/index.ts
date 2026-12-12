@@ -1,6 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHttpApi } from "./cloud/api-client";
+import { createSupabaseServices } from "./cloud/auth";
+import { loadCloudConfig } from "./cloud/config";
+import { CloudService, type CloudEvents } from "./cloud/service";
 import { createDialogs } from "./dialogs";
 import { HttpEngine } from "./http/engine";
 import { registerIpcHandlers } from "./ipc";
@@ -26,6 +30,49 @@ function isAppUrl(url: string): boolean {
 }
 
 let mainWindow: BrowserWindow | null = null;
+/** Called when the page (re)loads, so main knows it hasn't subscribed to events yet. */
+let onPageLoading: (() => void) | null = null;
+
+const PROTOCOL = "dispatch";
+/** `dispatch://` links that arrived before the app was ready. */
+const pendingLinks: string[] = [];
+let openLink: ((url: string) => void) | null = null;
+
+function linkFrom(argv: readonly string[]): string | undefined {
+  return argv.find((a) => a.startsWith(`${PROTOCOL}://`));
+}
+
+function deliverLink(url: string): void {
+  if (openLink) openLink(url);
+  else pendingLinks.push(url);
+}
+
+// One instance per user data folder; a second launch (e.g. from a dispatch:// link) hands its
+// link to the running one.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const link = linkFrom(argv);
+    if (link) deliverLink(link);
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    deliverLink(url);
+  });
+  const first = linkFrom(process.argv);
+  if (first) pendingLinks.push(first);
+  // Installed builds own the dispatch:// scheme. Dev runs don't touch the OS registration; paste
+  // invite links into the workspace menu instead.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(PROTOCOL);
+  else if (process.env["DISPATCH_REGISTER_PROTOCOL"] === "1" && process.argv[1]) {
+    app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [resolve(process.argv[1])]);
+  }
+}
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -47,6 +94,7 @@ function createWindow(): BrowserWindow {
   });
 
   win.once("ready-to-show", () => win.show());
+  win.webContents.on("did-start-loading", () => onPageLoading?.());
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
   });
@@ -83,8 +131,54 @@ void app
     if (!store.secrets.persistent) {
       log.warn("secrets: OS encryption is unavailable, secrets are kept for this session only");
     }
+    // One-off notices (invite results, conflict copies) wait until the page has subscribed:
+    // it asks for the workspace state right after subscribing.
+    let rendererReady = false;
+    const held: [string, unknown][] = [];
+    const send = (event: string, payload: unknown): void => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(event, payload);
+    };
+    const emit = <K extends keyof CloudEvents>(event: K, payload: CloudEvents[K]): void => {
+      if (!rendererReady && (event === "invite:result" || event === "sync:conflicts")) {
+        held.push([event, payload]);
+        return;
+      }
+      send(event, payload);
+    };
+    onPageLoading = () => {
+      rendererReady = false;
+    };
+    const onRendererReady = (): void => {
+      rendererReady = true;
+      setImmediate(() => {
+        for (const [event, payload] of held.splice(0)) send(event, payload);
+      });
+    };
+    const cloudConfig = loadCloudConfig();
+    const supabase = cloudConfig
+      ? createSupabaseServices({
+          url: cloudConfig.supabaseUrl,
+          anonKey: cloudConfig.anonKey,
+          secrets: store.secrets,
+        })
+      : null;
+    const cloud = new CloudService({
+      store,
+      auth: supabase?.auth ?? null,
+      api:
+        cloudConfig && supabase
+          ? createHttpApi({ baseUrl: cloudConfig.apiBaseUrl, token: supabase.auth.accessToken })
+          : null,
+      realtime: supabase?.realtime ?? null,
+      emit,
+      logger: log,
+    });
+    if (!cloudConfig) log.info("sync: not configured in this build, running local-only");
+
     const handle = createRegistrar(ipcMain, { isTrustedSender: isAppUrl, logger: log });
     registerIpcHandlers(handle, {
+      cloud,
+      onRendererReady,
       engine,
       store,
       dialogs: createDialogs(() => mainWindow),
@@ -92,8 +186,19 @@ void app
       logger: log,
       onSecrets: (values) => logMasker.add(values),
     });
-    app.on("will-quit", () => store.db.close());
+    app.on("will-quit", () => {
+      cloud.engine.stop();
+      supabase?.realtime.close();
+      store.db.close();
+    });
     createWindow();
+    void cloud
+      .init()
+      .catch((err: unknown) => log.warn("sync: start failed", (err as Error).message))
+      .finally(() => {
+        openLink = (url) => void cloud.acceptInvite(url);
+        for (const url of pendingLinks.splice(0)) openLink(url);
+      });
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });

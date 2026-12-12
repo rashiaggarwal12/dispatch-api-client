@@ -43,6 +43,31 @@ const api: DispatchApi = {
     getSession: () => ipcRenderer.invoke(IPC.settingsGetSession),
     saveSession: (session) => ipcRenderer.invoke(IPC.settingsSaveSession, session),
   },
+  auth: {
+    signIn: (email, password) => ipcRenderer.invoke(IPC.authSignIn, { email, password }),
+    signUp: (email, password) => ipcRenderer.invoke(IPC.authSignUp, { email, password }),
+    sendCode: (email) => ipcRenderer.invoke(IPC.authSendCode, { email }),
+    verifyCode: (email, code) => ipcRenderer.invoke(IPC.authVerifyCode, { email, code }),
+    signOut: () => ipcRenderer.invoke(IPC.authSignOut),
+  },
+  workspaces: {
+    state: () => ipcRenderer.invoke(IPC.workspacesState),
+    refresh: () => ipcRenderer.invoke(IPC.workspacesRefresh),
+    setActive: (id) => ipcRenderer.invoke(IPC.workspacesSetActive, { id }),
+    create: (name) => ipcRenderer.invoke(IPC.workspacesCreate, { name }),
+    rename: (id, name) => ipcRenderer.invoke(IPC.workspacesRename, { id, name }),
+    delete: (id) => ipcRenderer.invoke(IPC.workspacesDelete, { id }),
+    invite: (input) => ipcRenderer.invoke(IPC.workspacesInvite, input),
+    acceptInvite: (link) => ipcRenderer.invoke(IPC.workspacesAcceptInvite, { link }),
+    setRole: (input) => ipcRenderer.invoke(IPC.workspacesSetRole, input),
+    removeMember: (input) => ipcRenderer.invoke(IPC.workspacesRemoveMember, input),
+    overview: (id) => ipcRenderer.invoke(IPC.workspacesOverview, { id }),
+    moveCollection: (input) => ipcRenderer.invoke(IPC.workspacesMoveCollection, input),
+  },
+  sync: {
+    status: () => ipcRenderer.invoke(IPC.syncStatus),
+    now: () => ipcRenderer.invoke(IPC.syncNow),
+  },
   dialog: {
     pickFile: () => ipcRenderer.invoke(IPC.dialogPickFile),
     saveBody: (suggestedName, bodyBase64) =>

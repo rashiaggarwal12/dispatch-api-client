@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Environment } from "@dispatch/shared";
 import { errorMessage } from "../lib/errors";
+import { useAuthStore } from "./useAuthStore";
 
 type EnvState = {
   environments: Environment[];
@@ -28,8 +29,12 @@ export const useEnvStore = create<EnvState>()((set, get) => ({
   load: async () => {
     try {
       const s = await window.api.environments.state();
+      const activeWs = useAuthStore.getState().cloud.activeId;
       set({
-        environments: s.environments,
+        // Globals plus the environments of the workspace being shown.
+        environments: s.environments.filter(
+          (e) => e.id === s.globalsId || e.workspaceId === activeWs,
+        ),
         globalsId: s.globalsId,
         activeId: s.activeId,
         secretsPersistent: s.secretsPersistent,

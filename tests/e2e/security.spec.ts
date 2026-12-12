@@ -24,6 +24,7 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
     expect(globals.ipcRenderer).toBe("undefined");
     expect(globals.apiKeys).toEqual([
       "app",
+      "auth",
       "dialog",
       "environments",
       "history",
@@ -32,6 +33,8 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
       "items",
       "on",
       "settings",
+      "sync",
+      "workspaces",
     ]);
 
     const prefs = await app.evaluate(({ BrowserWindow }) => {

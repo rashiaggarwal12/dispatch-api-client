@@ -26,6 +26,9 @@ function secretKey(envId: string, varId: string): string {
  * SecretStore; the `data` column only ever holds them as empty strings, so they are never synced.
  */
 export class EnvironmentsRepo {
+  /** The workspace being shown (null = Personal). The active environment is kept per workspace. */
+  scope: string | null = null;
+
   constructor(
     private readonly db: LocalDb,
     private readonly kv: KvRepo,
@@ -98,10 +101,10 @@ export class EnvironmentsRepo {
     return env;
   }
 
-  create(name: string): Environment {
+  create(name: string, workspaceId: string | null = null): Environment {
     return this.save({
       id: newId(),
-      workspaceId: null,
+      workspaceId,
       name,
       variables: [],
       version: 0,
@@ -146,21 +149,29 @@ export class EnvironmentsRepo {
     return this.globalsId() === id;
   }
 
+  private activeKey(): string {
+    return this.scope === null ? ACTIVE_KEY : `${ACTIVE_KEY}:${this.scope}`;
+  }
+
+  /** The active environment of the current workspace, if it still exists there. */
   getActiveId(): string | null {
-    const id = this.kv.get<string>(ACTIVE_KEY);
+    const id = this.kv.get<string>(this.activeKey());
     if (!id) return null;
     const env = this.get(id);
-    return env && !env.deleted && !this.isGlobals(id) ? id : null;
+    return env && !env.deleted && !this.isGlobals(id) && env.workspaceId === this.scope ? id : null;
   }
 
   setActiveId(id: string | null): void {
     if (id === null) {
-      this.kv.delete(ACTIVE_KEY);
+      this.kv.delete(this.activeKey());
       return;
     }
     const env = this.get(id);
     if (!env || env.deleted) throw new Error("That environment doesn't exist.");
     if (this.isGlobals(id)) throw new Error("Globals are always active.");
-    this.kv.set(ACTIVE_KEY, id);
+    if (env.workspaceId !== this.scope) {
+      throw new Error("That environment belongs to another workspace.");
+    }
+    this.kv.set(this.activeKey(), id);
   }
 }

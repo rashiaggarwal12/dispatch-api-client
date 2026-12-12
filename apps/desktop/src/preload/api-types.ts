@@ -1,6 +1,14 @@
 import type { Environment, ExecutionResult, Item, SendRequestInput } from "@dispatch/shared";
 import type { EventName } from "../common/ipc";
 import type {
+  CloudState,
+  InviteInfo,
+  InviteResult,
+  Role,
+  SyncStatus,
+  WorkspaceOverview,
+} from "../common/cloud";
+import type {
   CreateItemInput,
   EnvironmentsState,
   ExportInput,
@@ -62,6 +70,40 @@ export type DispatchApi = {
   settings: {
     getSession: () => Promise<Session>;
     saveSession: (session: Session) => Promise<void>;
+  };
+  auth: {
+    signIn: (email: string, password: string) => Promise<CloudState>;
+    /** Create an account; if email confirmation is on, the user signs in after confirming. */
+    signUp: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>;
+    sendCode: (email: string) => Promise<void>;
+    verifyCode: (email: string, code: string) => Promise<CloudState>;
+    signOut: () => Promise<CloudState>;
+  };
+  workspaces: {
+    state: () => Promise<CloudState>;
+    refresh: () => Promise<CloudState>;
+    /** Show a workspace's collections and environments (null = Personal). */
+    setActive: (id: string | null) => Promise<CloudState>;
+    create: (name: string) => Promise<CloudState>;
+    rename: (id: string, name: string) => Promise<CloudState>;
+    delete: (id: string) => Promise<CloudState>;
+    invite: (input: {
+      workspaceId: string;
+      email: string;
+      role: "editor" | "viewer";
+    }) => Promise<InviteInfo>;
+    /** Join with a `dispatch://invite/…` link. */
+    acceptInvite: (link: string) => Promise<InviteResult>;
+    setRole: (input: { workspaceId: string; userId: string; role: Role }) => Promise<void>;
+    removeMember: (input: { workspaceId: string; userId: string }) => Promise<CloudState>;
+    /** Members, activity and stats, loaded through GraphQL. */
+    overview: (id: string) => Promise<WorkspaceOverview>;
+    /** Move a Personal collection into a workspace. */
+    moveCollection: (input: { collectionId: string; workspaceId: string }) => Promise<void>;
+  };
+  sync: {
+    status: () => Promise<SyncStatus>;
+    now: () => Promise<void>;
   };
   dialog: {
     /** Ask the user for a file (for multipart fields). Returns null if they cancel. */

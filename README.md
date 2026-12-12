@@ -2,7 +2,7 @@
 
 A fast, offline-first desktop API client built with Electron, React and TypeScript.
 
-> Work in progress. Done so far: the HTTP engine, a full request builder (params, headers, every body type, auth, settings, assertions), a response viewer (JSON tree, raw, headers, timing waterfall, assertion results, image preview), tabs that survive restarts, local history, collections with folders and drag-and-drop, environments with encrypted secret variables, Postman v2.1 and cURL import, Dispatch/Postman export, code snippets, GraphQL mode with schema introspection, a command palette, and the backend API (REST + GraphQL, sync push/pull) for team workspaces. The desktop app doesn't talk to the backend yet.
+> Work in progress. Done so far: the HTTP engine, a full request builder (params, headers, every body type, auth, settings, assertions), a response viewer (JSON tree, raw, headers, timing waterfall, assertion results, image preview), tabs that survive restarts, local history, collections with folders and drag-and-drop, environments with encrypted secret variables, Postman v2.1 and cURL import, Dispatch/Postman export, code snippets, GraphQL mode with schema introspection, a command palette, the backend API (REST + GraphQL), and accounts with team workspaces that sync through it.
 
 ## Features
 
@@ -13,6 +13,8 @@ A fast, offline-first desktop API client built with Electron, React and TypeScri
 - **Import / export:** Import a Postman Collection v2.1 or Dispatch JSON file, or paste collection JSON or a cURL command into the Import dialog. Pasting a cURL command into the URL bar replaces the request. Export a collection as Dispatch JSON or Postman v2.1 from its menu.
 - **Code snippets:** "Code" turns the current request into cURL, JavaScript fetch, axios or Python requests, with variables resolved and secrets masked unless you turn masking off.
 - **GraphQL:** the GraphQL body type has "Fetch schema", which sends the introspection query with the request's headers and auth and caches the schema per URL; the query editor then autocompletes and validates. GraphQL `errors[]` in a response are listed above the body.
+- **Accounts and workspaces:** sign in (password or emailed code) from the account button. "Personal (this device)" stays local; team workspaces sync. The workspace menu creates, joins and opens a workspace's members and activity panel, where owners invite people (an invite gives a `dispatch://invite/…` link), change roles and remove members. Viewers can browse but not edit. A Personal collection can be moved into a workspace with "Move to workspace…".
+- **Sync:** changes are pushed 2 s after the last edit, every 60 s, and right away when another member's change arrives over Supabase Realtime. If someone else changed the same thing first, their version is kept and yours is saved next to it as "… (conflict copy)". The status bar shows whether you're synced, offline, syncing or have pending changes. Secret variable values never leave the device.
 - **Command palette:** `Ctrl+K` searches saved requests and actions (send, save, import, code snippet, switch environment, …).
 
 ## Keyboard shortcuts
@@ -62,6 +64,14 @@ What it serves:
 
 The database has row-level security on every table: members can read their own workspaces' rows (for Realtime), and clients can't write anything directly.
 
+## Desktop sign-in
+
+The app reads `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_API_BASE_URL` from the repo-root `.env` at build time (real environment variables override them at run time). These are public values; the anon key only allows what the RLS policies allow. Without them, or with `DISPATCH_CLOUD=off`, the app is local only and has no sign-in. The session is stored encrypted with `safeStorage`.
+
+Invite links open the app through the `dispatch://` protocol. It is registered with the OS only by an installed build (set `DISPATCH_REGISTER_PROTOCOL=1` to register a dev build); in any build "Join with invite link…" accepts a pasted link.
+
+`tests/e2e/live-sync.spec.ts` runs two app instances against a real API and database. It is skipped unless `DISPATCH_LIVE_API_URL`, `DISPATCH_LIVE_A_EMAIL`/`_PASSWORD`, `DISPATCH_LIVE_B_EMAIL`/`_PASSWORD` and `DATABASE_URL` are set (see `docs/PENDING_VERIFICATION.md`).
+
 ## Scripts
 
 | Script                                               | Does                                                          |
@@ -89,7 +99,7 @@ docs/                 decisions and pending verification notes
 
 ## Local data
 
-Everything is stored locally in `dispatch.db` inside the app's user data folder (on Windows `%APPDATA%\@dispatch\desktop`). The database is SQLite running in WASM (`sql.js`); it's saved after every change through a temp file and a rename, so a crash never leaves a half-written file. History keeps the last 500 sends, with credentials, sensitive headers and secret variable values masked. Secret values themselves live encrypted in the `kv` table under `secret:` keys; if the OS can't encrypt (some Linux setups) they are kept only until the app closes, and the environment editor says so.
+Everything is stored locally in `dispatch.db` inside the app's user data folder (on Windows `%APPDATA%\@dispatch\desktop`). The database is SQLite running in WASM (`sql.js`); it's saved after every change through a temp file and a rename, so a crash never leaves a half-written file. History keeps the last 500 sends, with credentials, sensitive headers and secret variable values masked. Synced rows carry a version and a dirty flag, and the last pulled sequence number is kept per workspace; signing in as a different user removes the previous user's workspace data, and leaving a workspace removes its local copy. Secret values themselves live encrypted in the `kv` table under `secret:` keys; if the OS can't encrypt (some Linux setups) they are kept only until the app closes, and the environment editor says so.
 
 ## Security
 

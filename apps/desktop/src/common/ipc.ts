@@ -26,6 +26,25 @@ export const IPC = {
   historyClear: "history:clear",
   settingsGetSession: "settings:get-session",
   settingsSaveSession: "settings:save-session",
+  authSignIn: "auth:sign-in",
+  authSignUp: "auth:sign-up",
+  authSendCode: "auth:send-code",
+  authVerifyCode: "auth:verify-code",
+  authSignOut: "auth:sign-out",
+  workspacesState: "workspaces:state",
+  workspacesRefresh: "workspaces:refresh",
+  workspacesSetActive: "workspaces:set-active",
+  workspacesCreate: "workspaces:create",
+  workspacesRename: "workspaces:rename",
+  workspacesDelete: "workspaces:delete",
+  workspacesInvite: "workspaces:invite",
+  workspacesAcceptInvite: "workspaces:accept-invite",
+  workspacesSetRole: "workspaces:set-role",
+  workspacesRemoveMember: "workspaces:remove-member",
+  workspacesOverview: "workspaces:overview",
+  workspacesMoveCollection: "workspaces:move-collection",
+  syncStatus: "sync:get-status",
+  syncNow: "sync:now",
   dialogPickFile: "dialog:pick-file",
   dialogSaveBody: "dialog:save-body",
 } as const;
@@ -33,7 +52,14 @@ export const IPC = {
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];
 
 /** Events main may push to the renderer. `window.api.on` only accepts these names. */
-export const EVENT_NAMES = ["sync:status", "auth:changed", "remote:updated"] as const;
+export const EVENT_NAMES = [
+  "sync:status",
+  "sync:conflicts",
+  "auth:changed",
+  "workspaces:changed",
+  "remote:updated",
+  "invite:result",
+] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 
 export function isEventName(name: unknown): name is EventName {

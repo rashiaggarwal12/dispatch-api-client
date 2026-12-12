@@ -117,6 +117,15 @@ function toMember(r: {
   };
 }
 
+/** True for Supabase's transaction-mode pooler, which listens on port 6543. */
+export function usesTransactionPooler(databaseUrl: string): boolean {
+  try {
+    return new URL(databaseUrl).port === "6543";
+  } catch {
+    return false;
+  }
+}
+
 /** The Repository backed by Supabase Postgres, through the service connection string. */
 export class PostgresRepository implements Repository {
   private readonly sql: postgres.Sql;
@@ -124,8 +133,10 @@ export class PostgresRepository implements Repository {
   constructor(databaseUrl: string, opts: { max?: number } = {}) {
     this.sql = postgres(databaseUrl, {
       max: opts.max ?? 10,
-      // Supabase's pooler in transaction mode doesn't support prepared statements.
-      prepare: false,
+      // Supabase's transaction pooler (port 6543) doesn't support prepared
+      // statements. Everywhere else they let postgres.js pipeline queries,
+      // which saves a round trip per query.
+      prepare: !usesTransactionPooler(databaseUrl),
       onnotice: () => undefined,
     });
   }
@@ -285,22 +296,30 @@ export class PostgresRepository implements Repository {
   async syncTransaction<T>(workspaceId: string, fn: (tx: SyncTx) => Promise<T>): Promise<T> {
     const result = await this.sql.begin(async (sql) => {
       // Pushes to one workspace run one at a time, so seq order equals commit order there
-      // and a pull never skips a row committed late.
-      await sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`;
+      // and a pull never skips a row committed late. Queries in a transaction run in the
+      // order they're issued, so the lock is queued (not awaited) and the reads that follow
+      // share its round trip.
+      const lock = sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId}))`.execute();
       const tx: SyncTx = {
         getRows: (entity, ids) => this.lockRows(sql, entity, ids),
-        nextSeq: async () => {
-          const [r] = await sql<{ seq: string }[]>`SELECT nextval('sync_seq') AS seq`;
-          return Number(r?.seq);
+        nextSeqs: async (n) => {
+          if (n === 0) return [];
+          const rows = await sql<{ seq: string }[]>`
+            SELECT nextval('sync_seq') AS seq FROM generate_series(1, ${n})`;
+          return rows.map((r) => Number(r.seq)).sort((a, b) => a - b);
         },
-        writeRow: (row, userId) => this.writeRow(sql, row, userId),
+        writeRows: (rows, userId) => this.writeRows(sql, rows, userId),
         addEvent: async (e) => {
           await sql`
             INSERT INTO sync_events (workspace_id, seq, actor_id, summary)
             VALUES (${e.workspaceId}, ${e.seq}, ${e.actorId}, ${e.summary})`;
         },
       };
-      return fn(tx);
+      try {
+        return await fn(tx);
+      } finally {
+        await lock;
+      }
     });
     return result as T;
   }
@@ -321,27 +340,64 @@ export class PostgresRepository implements Repository {
     return new Map(rows.map((r) => [r.id, toStored(r)]));
   }
 
-  private async writeRow(sql: Sql, row: ServerRow, userId: string): Promise<void> {
-    if (row.entity === "environment") {
-      const data = { variables: row.data.variables };
-      await sql`
-        INSERT INTO environments (id, workspace_id, name, data, version, seq, deleted, updated_by, updated_at)
-        VALUES (${row.id}, ${row.data.workspaceId}, ${row.data.name}, ${sql.json(data)}, ${row.version},
-                ${row.seq}, ${row.deleted}, ${userId}, now())
+  /** One statement per table, however many rows. */
+  private async writeRows(sql: Sql, rows: ServerRow[], userId: string): Promise<void> {
+    const items = rows.flatMap((row) => {
+      if (row.entity !== "item") return [];
+      const { workspaceId, parentId, kind, name, sortOrder, ...rest } = row.data;
+      return [
+        {
+          id: row.id,
+          workspace_id: workspaceId,
+          parent_id: parentId,
+          kind,
+          name,
+          sort_order: sortOrder,
+          data: sql.json(rest as postgres.JSONValue),
+          version: row.version,
+          seq: row.seq,
+          deleted: row.deleted,
+          updated_by: userId,
+        },
+      ];
+    });
+    const envs = rows.flatMap((row) =>
+      row.entity === "environment"
+        ? [
+            {
+              id: row.id,
+              workspace_id: row.data.workspaceId,
+              name: row.data.name,
+              data: sql.json({ variables: row.data.variables } as postgres.JSONValue),
+              version: row.version,
+              seq: row.seq,
+              deleted: row.deleted,
+              updated_by: userId,
+            },
+          ]
+        : [],
+    );
+    const writes: Promise<unknown>[] = [];
+    if (items.length > 0) {
+      writes.push(
+        sql`
+        INSERT INTO items ${sql(items)}
+        ON CONFLICT (id) DO UPDATE SET parent_id = excluded.parent_id, kind = excluded.kind,
+          name = excluded.name, sort_order = excluded.sort_order, data = excluded.data,
+          version = excluded.version, seq = excluded.seq, deleted = excluded.deleted,
+          updated_by = excluded.updated_by, updated_at = now()`.execute(),
+      );
+    }
+    if (envs.length > 0) {
+      writes.push(
+        sql`
+        INSERT INTO environments ${sql(envs)}
         ON CONFLICT (id) DO UPDATE SET name = excluded.name, data = excluded.data,
           version = excluded.version, seq = excluded.seq, deleted = excluded.deleted,
-          updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
-      return;
+          updated_by = excluded.updated_by, updated_at = now()`.execute(),
+      );
     }
-    const { workspaceId, parentId, kind, name, sortOrder, ...rest } = row.data;
-    await sql`
-      INSERT INTO items (id, workspace_id, parent_id, kind, name, sort_order, data, version, seq, deleted, updated_by, updated_at)
-      VALUES (${row.id}, ${workspaceId}, ${parentId}, ${kind}, ${name}, ${sortOrder},
-              ${sql.json(rest as postgres.JSONValue)}, ${row.version}, ${row.seq}, ${row.deleted}, ${userId}, now())
-      ON CONFLICT (id) DO UPDATE SET parent_id = excluded.parent_id, kind = excluded.kind,
-        name = excluded.name, sort_order = excluded.sort_order, data = excluded.data,
-        version = excluded.version, seq = excluded.seq, deleted = excluded.deleted,
-        updated_by = excluded.updated_by, updated_at = excluded.updated_at`;
+    await Promise.all(writes);
   }
 
   async pull(workspaceId: string, since: number, limit: number): Promise<ServerRow[]> {

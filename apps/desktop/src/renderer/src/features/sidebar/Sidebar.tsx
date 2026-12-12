@@ -1,3 +1,4 @@
+import type { Item } from "@dispatch/shared";
 import { useEffect, useMemo, useState } from "react";
 import { SubTabs } from "../../components/SubTabs";
 import { useExecutionStore } from "../../store/useExecutionStore";
@@ -147,9 +148,15 @@ type Props = {
   section: SidebarSection;
   onSection: (s: SidebarSection) => void;
   onImport: () => void;
+  onMoveToWorkspace: (item: Item) => void;
 };
 
-export function Sidebar({ section, onSection: setSection, onImport }: Props): JSX.Element {
+export function Sidebar({
+  section,
+  onSection: setSection,
+  onImport,
+  onMoveToWorkspace,
+}: Props): JSX.Element {
   useEffect(() => {
     void useTreeStore.getState().load();
     void useHistoryStore.getState().load();
@@ -172,7 +179,9 @@ export function Sidebar({ section, onSection: setSection, onImport }: Props): JS
         ]}
       />
       <div className={styles.body}>
-        {section === "collections" && <CollectionTree onImport={onImport} />}
+        {section === "collections" && (
+          <CollectionTree onImport={onImport} onMoveToWorkspace={onMoveToWorkspace} />
+        )}
         {section === "environments" && <EnvironmentsPanel />}
         {section === "history" && <HistoryList />}
       </div>

@@ -21,7 +21,7 @@ export class UserFacingError extends Error {
   }
 }
 
-function importJson(store: LocalStore, text: string): ImportOutcome {
+function importJson(store: LocalStore, text: string, workspaceId: string | null): ImportOutcome {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -30,7 +30,7 @@ function importJson(store: LocalStore, text: string): ImportOutcome {
   }
   try {
     const result = isDispatchExport(json) ? importDispatch(json) : importPostman(json);
-    const collection = store.items.importTree(result.items);
+    const collection = store.items.importTree(result.items, workspaceId);
     return { kind: "collection", collection, report: result.report };
   } catch (err) {
     if (err instanceof ImportError) throw new UserFacingError(err.message);
@@ -38,8 +38,15 @@ function importJson(store: LocalStore, text: string): ImportOutcome {
   }
 }
 
-/** Import pasted text: a cURL command becomes a request, JSON becomes a collection. */
-export function importText(store: LocalStore, text: string): ImportOutcome {
+/**
+ * Import pasted text: a cURL command becomes a request, JSON becomes a collection in
+ * `workspaceId` (null = Personal).
+ */
+export function importText(
+  store: LocalStore,
+  text: string,
+  workspaceId: string | null = null,
+): ImportOutcome {
   if (looksLikeCurl(text)) {
     try {
       const { request, warnings } = parseCurl(text);
@@ -49,17 +56,18 @@ export function importText(store: LocalStore, text: string): ImportOutcome {
       throw err;
     }
   }
-  return importJson(store, text);
+  return importJson(store, text, workspaceId);
 }
 
 /** Ask for a Postman or Dispatch JSON file and import it as a new collection. */
 export async function importFile(
   store: LocalStore,
   dialogs: Dialogs,
+  workspaceId: string | null = null,
 ): Promise<ImportOutcome | null> {
   const file = await dialogs.openText();
   if (!file) return null;
-  return importJson(store, file.text);
+  return importJson(store, file.text, workspaceId);
 }
 
 function fileName(name: string, suffix: string): string {

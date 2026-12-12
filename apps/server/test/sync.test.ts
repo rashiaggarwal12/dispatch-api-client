@@ -163,6 +163,23 @@ describe("push", () => {
     expect(hijack.json().error.field).toBe("changes.0.id");
   });
 
+  it("reports a stale edit under a deleted parent as a conflict, not a validation error", async () => {
+    const { ws, push } = await workspace();
+    const col = collectionChange(ws.id);
+    const req = requestChange(ws.id, col.id);
+    await push([col, req]);
+    await push([
+      { ...col, baseVersion: 1, deleted: true },
+      { ...req, baseVersion: 1, deleted: true },
+    ]);
+    const res = await push([
+      { ...req, baseVersion: 1, data: { ...req.data, name: "Edited" } } as SyncChange,
+    ]);
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as PushResponse;
+    expect(body.conflicts[0]).toMatchObject({ id: req.id, server: { deleted: true, version: 2 } });
+  });
+
   it("limits a push to 500 changes", async () => {
     const { ws, push } = await workspace();
     const many = Array.from({ length: 501 }, () => collectionChange(ws.id));

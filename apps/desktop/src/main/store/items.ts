@@ -56,9 +56,12 @@ export class ItemsRepo {
     return row ? fromRow(row) : undefined;
   }
 
-  /** Insert or update an item and mark it as needing a push. */
+  /**
+   * Insert or update an item and mark it as needing a push. A folder or request always belongs
+   * to the same workspace as its parent.
+   */
   save(input: Item): Item {
-    const item = ItemSchema.parse({ ...input, updatedAt: new Date().toISOString() });
+    let item = ItemSchema.parse({ ...input, updatedAt: new Date().toISOString() });
     if (item.kind === "collection" ? item.parentId !== null : item.parentId === null) {
       throw new Error(
         item.kind === "collection"
@@ -71,6 +74,7 @@ export class ItemsRepo {
       if (!parent || parent.deleted || parent.kind === "request") {
         throw new Error("The parent must be an existing collection or folder.");
       }
+      item = { ...item, workspaceId: parent.workspaceId };
     }
     const data: ItemData = {
       ...(item.request ? { request: item.request } : {}),
@@ -101,14 +105,15 @@ export class ItemsRepo {
     return item;
   }
 
-  /** Create a collection at the end of the list. */
-  createCollection(name: string): Item {
+  /** Create a collection at the end of a workspace's list (null = Personal). */
+  createCollection(name: string, workspaceId: string | null = null): Item {
     const last = this.db.get<{ m: number | null }>(
-      "SELECT MAX(sort_order) AS m FROM items WHERE parent_id IS NULL AND deleted = 0",
+      "SELECT MAX(sort_order) AS m FROM items WHERE parent_id IS NULL AND workspace_id IS ? AND deleted = 0",
+      [workspaceId],
     );
     return this.save({
       id: newId(),
-      workspaceId: null,
+      workspaceId,
       parentId: null,
       kind: "collection",
       name,
@@ -134,12 +139,16 @@ export class ItemsRepo {
     return out;
   }
 
-  /** Live children of `parentId` (`null` = collections), in display order. */
-  children(parentId: string | null): Item[] {
+  /**
+   * Live children of `parentId` in display order. For `null` these are the collections of
+   * `workspaceId` (null = Personal, the ones that only live on this device).
+   */
+  children(parentId: string | null, workspaceId: string | null = null): Item[] {
     const rows =
       parentId === null
         ? this.db.all<ItemRow>(
-            "SELECT * FROM items WHERE parent_id IS NULL AND deleted = 0 ORDER BY sort_order, name",
+            "SELECT * FROM items WHERE parent_id IS NULL AND workspace_id IS ? AND deleted = 0 ORDER BY sort_order, name",
+            [workspaceId],
           )
         : this.db.all<ItemRow>(
             "SELECT * FROM items WHERE parent_id = ? AND deleted = 0 ORDER BY sort_order, name",
@@ -182,7 +191,14 @@ export class ItemsRepo {
       if (input.parentId !== null && this.subtree(item.id).some((i) => i.id === input.parentId)) {
         throw new Error("An item can't be moved into itself.");
       }
-      let siblings = this.children(input.parentId).filter((s) => s.id !== item.id);
+      if (input.parentId === null && item.kind !== "collection") {
+        throw new Error("Only collections can be at the top level.");
+      }
+      if (input.parentId !== null && this.get(input.parentId)?.workspaceId !== item.workspaceId) {
+        throw new Error("Items can't be dragged between workspaces. Use Move to workspace.");
+      }
+      const scope = item.workspaceId;
+      let siblings = this.children(input.parentId, scope).filter((s) => s.id !== item.id);
       let index = input.beforeId ? siblings.findIndex((s) => s.id === input.beforeId) : -1;
       if (index < 0) index = siblings.length;
       let before = siblings[index - 1]?.sortOrder;
@@ -192,7 +208,7 @@ export class ItemsRepo {
         for (const r of rebalance(siblings)) {
           this.save({ ...(byId.get(r.id) as Item), sortOrder: r.sortOrder });
         }
-        siblings = this.children(input.parentId).filter((s) => s.id !== item.id);
+        siblings = this.children(input.parentId, scope).filter((s) => s.id !== item.id);
         before = siblings[index - 1]?.sortOrder;
         after = siblings[index]?.sortOrder;
       }
@@ -220,7 +236,7 @@ export class ItemsRepo {
       const root = nodes[0];
       if (!root) throw new Error("That item doesn't exist.");
       const ids = new Map(nodes.map((n) => [n.id, newId()]));
-      const siblings = this.children(root.parentId);
+      const siblings = this.children(root.parentId, root.workspaceId);
       const next = siblings[siblings.findIndex((s) => s.id === root.id) + 1];
       for (const node of nodes) {
         const isRoot = node.id === root.id;
@@ -238,16 +254,53 @@ export class ItemsRepo {
     });
   }
 
-  /** Save a whole imported tree (parents first) at once; the collection goes last in the list. */
-  importTree(items: Item[]): Item {
+  /**
+   * Save a whole imported tree (parents first) at once into a workspace (null = Personal); the
+   * collection goes last in the list.
+   */
+  importTree(items: Item[], workspaceId: string | null = null): Item {
     return this.db.transaction(() => {
       const root = items.find((i) => i.parentId === null);
       if (!root) throw new Error("The import has no collection.");
-      const last = this.children(null).at(-1);
+      const last = this.children(null, workspaceId).at(-1);
       for (const item of items) {
-        this.save(item.id === root.id ? { ...item, sortOrder: (last?.sortOrder ?? 0) + 1 } : item);
+        this.save(
+          item.id === root.id
+            ? { ...item, workspaceId, sortOrder: (last?.sortOrder ?? 0) + 1 }
+            : { ...item, workspaceId },
+        );
       }
       return this.get(root.id) as Item;
+    });
+  }
+
+  /**
+   * Move a Personal collection, and everything in it, into a workspace. Every row starts over at
+   * version 0, so the next sync uploads it as new.
+   */
+  moveToWorkspace(collectionId: string, workspaceId: string): Item {
+    return this.db.transaction(() => {
+      const root = this.get(collectionId);
+      if (!root || root.deleted || root.kind !== "collection") {
+        throw new Error("Only a collection can be moved to a workspace.");
+      }
+      if (root.workspaceId !== null) {
+        throw new Error("Only Personal collections can be moved to a workspace.");
+      }
+      const last = this.children(null, workspaceId).at(-1);
+      const now = new Date().toISOString();
+      for (const node of this.subtree(collectionId)) {
+        this.db.run(
+          "UPDATE items SET workspace_id = ?, version = 0, dirty = 1, updated_at = ?, sort_order = ? WHERE id = ?",
+          [
+            workspaceId,
+            now,
+            node.id === root.id ? (last?.sortOrder ?? 0) + 1 : node.sortOrder,
+            node.id,
+          ],
+        );
+      }
+      return this.get(collectionId) as Item;
     });
   }
 
