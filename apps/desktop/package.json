@@ -11,7 +11,8 @@
     "preview": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
     "test": "vitest run",
-    "package": "electron-vite build && electron-builder --publish never"
+    "package": "electron-vite build && electron-builder --publish never",
+    "postinstall": "install-electron"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2",

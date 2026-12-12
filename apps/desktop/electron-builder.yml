@@ -24,11 +24,16 @@ nsis:
   perMachine: false
   artifactName: Dispatch-Setup-${version}.${ext}
 mac:
-  target: dmg
+  # The zip is what electron-updater downloads on macOS.
+  target:
+    - dmg
+    - zip
   category: public.app-category.developer-tools
   icon: build/icon.png
 dmg:
   artifactName: Dispatch-${version}-${arch}.${ext}
+zip:
+  artifactName: Dispatch-${version}-mac-${arch}.${ext}
 linux:
   target: AppImage
   category: Development

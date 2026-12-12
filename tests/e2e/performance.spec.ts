@@ -10,6 +10,9 @@ import { launchApp, newUserDataDir } from "./helpers";
  */
 type AppWindow = Window & { api: DispatchApi };
 
+// Shared CI runners are slower and noisier than the laptop these targets are for.
+test.skip(!!process.env["CI"], "performance targets are checked on a developer machine");
+
 const median = (xs: number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 
 test("the window is usable within 2 s of launch", async () => {
