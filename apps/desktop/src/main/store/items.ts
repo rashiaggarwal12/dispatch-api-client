@@ -1,4 +1,11 @@
-import { ItemSchema, newId, type Item } from "@dispatch/shared";
+import {
+  ItemSchema,
+  needsRebalance,
+  newId,
+  rebalance,
+  sortOrderBetween,
+  type Item,
+} from "@dispatch/shared";
 import type { LocalDb } from "./db";
 
 type ItemRow = {
@@ -125,6 +132,123 @@ export class ItemsRepo {
       parentId = parent.parentId;
     }
     return out;
+  }
+
+  /** Live children of `parentId` (`null` = collections), in display order. */
+  children(parentId: string | null): Item[] {
+    const rows =
+      parentId === null
+        ? this.db.all<ItemRow>(
+            "SELECT * FROM items WHERE parent_id IS NULL AND deleted = 0 ORDER BY sort_order, name",
+          )
+        : this.db.all<ItemRow>(
+            "SELECT * FROM items WHERE parent_id = ? AND deleted = 0 ORDER BY sort_order, name",
+            [parentId],
+          );
+    return rows.map(fromRow);
+  }
+
+  /** An item and everything under it, parents before children. */
+  subtree(id: string): Item[] {
+    const root = this.get(id);
+    if (!root || root.deleted) return [];
+    const out: Item[] = [root];
+    for (let i = 0; i < out.length; i++) {
+      const node = out[i] as Item;
+      if (node.kind !== "request") out.push(...this.children(node.id));
+    }
+    return out;
+  }
+
+  /** The collection an item belongs to (itself for a collection). */
+  collectionOf(id: string): Item | undefined {
+    const seen = new Set<string>();
+    let item = this.get(id);
+    while (item && item.parentId !== null && !seen.has(item.id)) {
+      seen.add(item.id);
+      item = this.get(item.parentId);
+    }
+    return item?.kind === "collection" ? item : undefined;
+  }
+
+  /**
+   * Move an item under `parentId`, placed before `beforeId` (or at the end). Sort orders are
+   * fractional, so only the moved item changes unless the gap has become too small.
+   */
+  move(input: { id: string; parentId: string | null; beforeId: string | null }): Item {
+    return this.db.transaction(() => {
+      const item = this.get(input.id);
+      if (!item || item.deleted) throw new Error("That item doesn't exist.");
+      if (input.parentId !== null && this.subtree(item.id).some((i) => i.id === input.parentId)) {
+        throw new Error("An item can't be moved into itself.");
+      }
+      let siblings = this.children(input.parentId).filter((s) => s.id !== item.id);
+      let index = input.beforeId ? siblings.findIndex((s) => s.id === input.beforeId) : -1;
+      if (index < 0) index = siblings.length;
+      let before = siblings[index - 1]?.sortOrder;
+      let after = siblings[index]?.sortOrder;
+      if (needsRebalance(before, after)) {
+        const byId = new Map(siblings.map((s) => [s.id, s]));
+        for (const r of rebalance(siblings)) {
+          this.save({ ...(byId.get(r.id) as Item), sortOrder: r.sortOrder });
+        }
+        siblings = this.children(input.parentId).filter((s) => s.id !== item.id);
+        before = siblings[index - 1]?.sortOrder;
+        after = siblings[index]?.sortOrder;
+      }
+      return this.save({
+        ...item,
+        parentId: input.parentId,
+        sortOrder: sortOrderBetween(before, after),
+      });
+    });
+  }
+
+  /** Delete an item and everything under it. Rows stay as tombstones for sync. */
+  delete(id: string): number {
+    return this.db.transaction(() => {
+      const nodes = this.subtree(id);
+      for (const node of nodes.reverse()) this.save({ ...node, deleted: true });
+      return nodes.length;
+    });
+  }
+
+  /** Copy an item and everything under it, placed right after the original. */
+  duplicate(id: string): Item {
+    return this.db.transaction(() => {
+      const nodes = this.subtree(id);
+      const root = nodes[0];
+      if (!root) throw new Error("That item doesn't exist.");
+      const ids = new Map(nodes.map((n) => [n.id, newId()]));
+      const siblings = this.children(root.parentId);
+      const next = siblings[siblings.findIndex((s) => s.id === root.id) + 1];
+      for (const node of nodes) {
+        const isRoot = node.id === root.id;
+        this.save({
+          ...structuredClone(node),
+          id: ids.get(node.id) as string,
+          parentId: isRoot ? node.parentId : (ids.get(node.parentId as string) as string),
+          name: isRoot ? `${node.name} copy`.slice(0, 200) : node.name,
+          sortOrder: isRoot ? sortOrderBetween(root.sortOrder, next?.sortOrder) : node.sortOrder,
+          version: 0,
+          deleted: false,
+        });
+      }
+      return this.get(ids.get(root.id) as string) as Item;
+    });
+  }
+
+  /** Save a whole imported tree (parents first) at once; the collection goes last in the list. */
+  importTree(items: Item[]): Item {
+    return this.db.transaction(() => {
+      const root = items.find((i) => i.parentId === null);
+      if (!root) throw new Error("The import has no collection.");
+      const last = this.children(null).at(-1);
+      for (const item of items) {
+        this.save(item.id === root.id ? { ...item, sortOrder: (last?.sortOrder ?? 0) + 1 } : item);
+      }
+      return this.get(root.id) as Item;
+    });
   }
 
   /** The next sort order for a new child at the end of `parentId`. */

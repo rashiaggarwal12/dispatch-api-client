@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Tab } from "../../common/schemas";
 import { Splitter } from "./components/Splitter";
 import { RequestBar } from "./features/request/RequestBar";
 import { RequestEditor } from "./features/request/RequestEditor";
 import { ResponsePane } from "./features/response/ResponsePane";
-import { Sidebar } from "./features/sidebar/Sidebar";
+import { CodeSnippetDialog } from "./features/codegen/CodeSnippetDialog";
+import { ImportDialog } from "./features/import/ImportDialog";
+import { CommandPalette, type PaletteAction } from "./features/palette/CommandPalette";
+import { Sidebar, type SidebarSection } from "./features/sidebar/Sidebar";
 import { ConfirmCloseDialog } from "./features/tabs/ConfirmCloseDialog";
 import { SaveAsDialog } from "./features/tabs/SaveAsDialog";
 import { TabBar } from "./features/tabs/TabBar";
+import { unresolvedIn, useVariableContext } from "./lib/variables";
+import { useEnvStore } from "./store/useEnvStore";
 import { useExecutionStore } from "./store/useExecutionStore";
 import { persistTabs, selectActiveTab, SCRATCH_NAME, useTabsStore } from "./store/useTabsStore";
 import { useTreeStore } from "./store/useTreeStore";
@@ -16,7 +21,46 @@ import styles from "./App.module.css";
 type Dialog =
   | { kind: "save-as"; tabId: string; thenClose: boolean }
   | { kind: "confirm-close"; tabId: string }
+  | { kind: "import" }
+  | { kind: "code"; tabId: string }
+  | { kind: "palette" }
   | null;
+
+function EnvSelector(): JSX.Element {
+  const environments = useEnvStore((s) => s.environments);
+  const globalsId = useEnvStore((s) => s.globalsId);
+  const activeId = useEnvStore((s) => s.activeId);
+  return (
+    <select
+      className={styles.envSelect}
+      aria-label="Active environment"
+      value={activeId ?? ""}
+      onChange={(e) => void useEnvStore.getState().setActive(e.target.value || null)}
+    >
+      <option value="">No environment</option>
+      {environments
+        .filter((env) => env.id !== globalsId)
+        .map((env) => (
+          <option key={env.id} value={env.id}>
+            {env.name}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+function UnresolvedWarning({ tab }: { tab: Tab }): JSX.Element | null {
+  const ctx = useVariableContext(tab.itemId);
+  const names = useMemo(() => unresolvedIn(tab.draft, ctx), [tab.draft, ctx]);
+  if (names.length === 0) return null;
+  return (
+    <span className={styles.warning} role="status" title={names.join(", ")}>
+      ⚠ {names.length} unresolved variable{names.length === 1 ? "" : "s"}:{" "}
+      {names.slice(0, 3).join(", ")}
+      {names.length > 3 ? "…" : ""}
+    </span>
+  );
+}
 
 export function App(): JSX.Element {
   const [version, setVersion] = useState("");
@@ -26,6 +70,9 @@ export function App(): JSX.Element {
   const [layout, setLayout] = useState<"vertical" | "horizontal">("vertical");
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [section, setSection] = useState<SidebarSection>("collections");
+  const environments = useEnvStore((s) => s.environments);
+  const globalsId = useEnvStore((s) => s.globalsId);
   const splitRef = useRef<HTMLDivElement>(null);
   const loaded = useTabsStore((s) => s.loaded);
   const tab = useTabsStore(selectActiveTab);
@@ -85,7 +132,8 @@ export function App(): JSX.Element {
         return;
       }
       if (!mod) return;
-      if (key === "enter" && active) void useExecutionStore.getState().send(active.id);
+      if (key === "k") setDialog({ kind: "palette" });
+      else if (key === "enter" && active) void useExecutionStore.getState().send(active.id);
       else if (key === "s" && active) void save(active);
       else if (key === "t") useTabsStore.getState().newTab();
       else if (key === "w" && active) requestClose(active.id);
@@ -98,9 +146,66 @@ export function App(): JSX.Element {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [dialog, save, requestClose]);
 
-  const dialogTab = dialog
-    ? useTabsStore.getState().tabs.find((t) => t.id === dialog.tabId)
-    : undefined;
+  const dialogTab =
+    dialog && "tabId" in dialog
+      ? useTabsStore.getState().tabs.find((t) => t.id === dialog.tabId)
+      : undefined;
+
+  const showSection = (next: SidebarSection): void => {
+    setSidebarOpen(true);
+    setSection(next);
+  };
+  const paletteActions: PaletteAction[] = [
+    {
+      id: "new-tab",
+      label: "New request tab",
+      hint: "Ctrl+T",
+      run: () => useTabsStore.getState().newTab(),
+    },
+    ...(tab
+      ? [
+          {
+            id: "send",
+            label: "Send request",
+            hint: "Ctrl+Enter",
+            run: () => void useExecutionStore.getState().send(tab.id),
+          },
+          { id: "save", label: "Save request", hint: "Ctrl+S", run: () => void save(tab) },
+          {
+            id: "save-as",
+            label: "Save request as…",
+            run: () => setDialog({ kind: "save-as", tabId: tab.id, thenClose: false }),
+          },
+          {
+            id: "code",
+            label: "Generate code snippet",
+            run: () => setDialog({ kind: "code", tabId: tab.id }),
+          },
+        ]
+      : []),
+    { id: "import", label: "Import collection or cURL…", run: () => setDialog({ kind: "import" }) },
+    { id: "collections", label: "Show collections", run: () => showSection("collections") },
+    { id: "environments", label: "Show environments", run: () => showSection("environments") },
+    { id: "history", label: "Show history", run: () => showSection("history") },
+    { id: "sidebar", label: "Toggle sidebar", run: () => setSidebarOpen((o) => !o) },
+    {
+      id: "layout",
+      label: "Toggle request/response layout",
+      run: () => setLayout((l) => (l === "vertical" ? "horizontal" : "vertical")),
+    },
+    {
+      id: "env-none",
+      label: "Environment: none",
+      run: () => void useEnvStore.getState().setActive(null),
+    },
+    ...environments
+      .filter((e) => e.id !== globalsId)
+      .map((e) => ({
+        id: `env-${e.id}`,
+        label: `Environment: ${e.name}`,
+        run: () => void useEnvStore.getState().setActive(e.id),
+      })),
+  ];
 
   return (
     <div
@@ -121,6 +226,15 @@ export function App(): JSX.Element {
         <span className={styles.spacer} />
         <button
           type="button"
+          className={styles.paletteButton}
+          onClick={() => setDialog({ kind: "palette" })}
+        >
+          Search requests and actions <kbd>Ctrl+K</kbd>
+        </button>
+        <span className={styles.spacer} />
+        <EnvSelector />
+        <button
+          type="button"
           className={styles.iconButton}
           aria-label={`Switch to ${layout === "vertical" ? "side-by-side" : "stacked"} layout`}
           title="Toggle request/response layout"
@@ -131,7 +245,13 @@ export function App(): JSX.Element {
       </header>
 
       <aside className={styles.sidebar} hidden={!sidebarOpen}>
-        {sidebarOpen && <Sidebar />}
+        {sidebarOpen && (
+          <Sidebar
+            section={section}
+            onSection={setSection}
+            onImport={() => setDialog({ kind: "import" })}
+          />
+        )}
       </aside>
       {sidebarOpen ? (
         <Splitter
@@ -167,6 +287,7 @@ export function App(): JSX.Element {
               tab={tab}
               onSave={() => void save(tab)}
               onSaveAs={() => setDialog({ kind: "save-as", tabId: tab.id, thenClose: false })}
+              onCode={() => setDialog({ kind: "code", tabId: tab.id })}
             />
             <div
               ref={splitRef}
@@ -206,6 +327,7 @@ export function App(): JSX.Element {
 
       <footer className={styles.statusbar}>
         <span>Offline · local workspace</span>
+        {tab && <UnresolvedWarning tab={tab} />}
         <span className={styles.spacer} />
         <span>{version && `v${version}`}</span>
       </footer>
@@ -224,6 +346,13 @@ export function App(): JSX.Element {
             if (thenClose) finishClose(dialogTab.id);
           }}
         />
+      )}
+      {dialog?.kind === "import" && <ImportDialog onClose={() => setDialog(null)} />}
+      {dialog?.kind === "code" && dialogTab && (
+        <CodeSnippetDialog tab={dialogTab} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === "palette" && (
+        <CommandPalette actions={paletteActions} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "confirm-close" && dialogTab && (
         <ConfirmCloseDialog

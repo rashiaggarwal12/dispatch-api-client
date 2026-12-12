@@ -9,12 +9,30 @@ const api: DispatchApi = {
   http: {
     send: (input) => ipcRenderer.invoke(IPC.httpSend, input),
     cancel: (executionId) => ipcRenderer.invoke(IPC.httpCancel, { executionId }),
+    fetchSchema: (input) => ipcRenderer.invoke(IPC.httpFetchSchema, input),
+    cachedSchema: (url) => ipcRenderer.invoke(IPC.httpCachedSchema, { url }),
   },
   items: {
     list: () => ipcRenderer.invoke(IPC.itemsList),
     get: (id) => ipcRenderer.invoke(IPC.itemsGet, { id }),
     save: (item) => ipcRenderer.invoke(IPC.itemsSave, item),
     createCollection: (name) => ipcRenderer.invoke(IPC.itemsCreateCollection, { name }),
+    create: (input) => ipcRenderer.invoke(IPC.itemsCreate, input),
+    move: (input) => ipcRenderer.invoke(IPC.itemsMove, input),
+    delete: (id) => ipcRenderer.invoke(IPC.itemsDelete, { id }),
+    duplicate: (id) => ipcRenderer.invoke(IPC.itemsDuplicate, { id }),
+  },
+  environments: {
+    state: () => ipcRenderer.invoke(IPC.environmentsState),
+    create: (name) => ipcRenderer.invoke(IPC.environmentsCreate, { name }),
+    save: (env) => ipcRenderer.invoke(IPC.environmentsSave, env),
+    delete: (id) => ipcRenderer.invoke(IPC.environmentsDelete, { id }),
+    setActive: (id) => ipcRenderer.invoke(IPC.environmentsSetActive, { id }),
+  },
+  importExport: {
+    importFile: () => ipcRenderer.invoke(IPC.importFile),
+    importText: (text) => ipcRenderer.invoke(IPC.importText, { text }),
+    exportCollection: (input) => ipcRenderer.invoke(IPC.exportCollection, input),
   },
   history: {
     list: (input) => ipcRenderer.invoke(IPC.historyList, input),

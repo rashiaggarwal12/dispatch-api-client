@@ -1,0 +1,58 @@
+/* The wrapper takes the caller's box styles; the input and the mirror share its padding and font. */
+.wrap {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+
+.wrap:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.input,
+.mirror {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  font: inherit;
+  border: none;
+}
+
+.input {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.mirror {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mirrorText {
+  white-space: pre;
+  color: transparent;
+}
+
+.resolved,
+.unresolved {
+  color: transparent;
+  border-radius: 3px;
+}
+
+.resolved {
+  background: rgba(79, 193, 122, 0.28);
+  box-shadow: inset 0 -2px 0 var(--status-2xx);
+}
+
+.unresolved {
+  background: rgba(240, 96, 90, 0.28);
+  box-shadow: inset 0 -2px 0 var(--danger);
+}

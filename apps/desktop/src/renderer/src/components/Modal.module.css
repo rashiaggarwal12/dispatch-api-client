@@ -1,6 +1,8 @@
 .dialog {
   min-width: 380px;
-  max-width: 520px;
+  /* Shrinks to fit its content; wide content (tables, code) may use up to this. */
+  max-width: min(760px, 92vw);
+  max-height: 88vh;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -25,6 +27,8 @@
   flex-direction: column;
   gap: 12px;
   padding: 8px 16px 16px;
+  max-height: calc(88vh - 110px);
+  overflow: auto;
 }
 
 .footer {

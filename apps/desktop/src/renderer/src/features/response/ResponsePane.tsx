@@ -6,12 +6,41 @@ import { SubTabs } from "../../components/SubTabs";
 import { useTabExecution } from "../../store/useExecutionStore";
 import { decodeBase64Bytes, formatBytes, formatMs, statusClass } from "../../lib/format";
 import btn from "../../components/Button.module.css";
-import { classifyBody, PRETTY_LIMIT_BYTES, suggestFileName, type BodyKind } from "./body";
+import {
+  classifyBody,
+  graphqlErrors,
+  PRETTY_LIMIT_BYTES,
+  suggestFileName,
+  type BodyKind,
+} from "./body";
 import { JsonView } from "./JsonView";
 import { TimingChart } from "./TimingChart";
 import styles from "./ResponsePane.module.css";
 
-type View = "pretty" | "raw" | "headers" | "timing" | "request";
+type View = "pretty" | "raw" | "headers" | "timing" | "assertions" | "request";
+
+function AssertionResults({ result }: { result: ExecutionResult }): JSX.Element {
+  if (result.assertions.length === 0) {
+    return (
+      <p className={styles.muted}>
+        No assertions ran. Add some in the request&apos;s Assertions tab.
+      </p>
+    );
+  }
+  return (
+    <ul className={styles.assertions} aria-label="Assertion results">
+      {result.assertions.map((a) => (
+        <li key={a.id} data-passed={a.passed} data-testid="assertion-result">
+          <span className={styles.assertIcon} aria-hidden="true">
+            {a.passed ? "✓" : "✗"}
+          </span>
+          <span className={styles.srOnly}>{a.passed ? "Passed: " : "Failed: "}</span>
+          <span>{a.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function languageOf(kind: BodyKind): EditorLanguage {
   return kind === "json" || kind === "xml" || kind === "html" ? kind : "text";
@@ -95,6 +124,7 @@ function Body({ result, res, view }: BodyProps): JSX.Element {
   };
 
   const showTree = view === "pretty" && parsed.ok;
+  const gqlErrors = parsed.ok ? graphqlErrors(parsed.value) : [];
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
       e.preventDefault();
@@ -141,6 +171,20 @@ function Body({ result, res, view }: BodyProps): JSX.Element {
         </button>
       </div>
 
+      {gqlErrors.length > 0 && (
+        <div role="alert" className={styles.gqlErrors} data-testid="graphql-errors">
+          <strong>
+            {gqlErrors.length} GraphQL error{gqlErrors.length === 1 ? "" : "s"}
+          </strong>
+          <ul>
+            {gqlErrors.slice(0, 20).map((e, i) => (
+              <li key={i}>
+                {e.path && <code>{e.path}</code>} {e.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className={styles.content} tabIndex={-1}>
         {kind === "image" && imageUrl ? (
           <div className={styles.image}>
@@ -222,6 +266,17 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
               {res.redirects.length} redirect{res.redirects.length === 1 ? "" : "s"}
             </span>
           )}
+          {result.assertions.length > 0 && (
+            <button
+              type="button"
+              className={styles.assertSummary}
+              data-failed={result.assertions.some((a) => !a.passed)}
+              onClick={() => setView("assertions")}
+            >
+              {result.assertions.filter((a) => a.passed).length}/{result.assertions.length}{" "}
+              assertions passed
+            </button>
+          )}
           {running && <span className={styles.muted}>Sending…</span>}
         </div>
       ) : (
@@ -241,6 +296,15 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
                 { id: "raw" as const, label: "Raw" },
                 { id: "headers" as const, label: "Headers", badge: res.headers.length },
                 { id: "timing" as const, label: "Timing" },
+                {
+                  id: "assertions" as const,
+                  label: "Assertions",
+                  ...(result.assertions.length > 0
+                    ? {
+                        badge: `${result.assertions.filter((a) => a.passed).length}/${result.assertions.length}`,
+                      }
+                    : {}),
+                },
               ]
             : []),
           { id: "request", label: "Request" },
@@ -258,6 +322,11 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
         {res && shown === "timing" && result.timing && (
           <div className={styles.scroll}>
             <TimingChart timing={result.timing} redirects={res.redirects.length} />
+          </div>
+        )}
+        {res && shown === "assertions" && (
+          <div className={styles.scroll}>
+            <AssertionResults result={result} />
           </div>
         )}
         {shown === "request" && (

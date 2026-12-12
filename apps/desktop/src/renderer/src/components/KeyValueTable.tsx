@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { newId, type KeyValue } from "@dispatch/shared";
+import { newId, type KeyValue, type VariableContext } from "@dispatch/shared";
+import { VariableInput } from "./VariableInput";
 import styles from "./KeyValueTable.module.css";
 
 type Props<T extends KeyValue> = {
@@ -14,6 +15,8 @@ type Props<T extends KeyValue> = {
   renderValue?: (row: T, update: (patch: Partial<T>) => void) => ReactNode;
   /** An extra cell before the value, e.g. a text/file switch. */
   renderExtra?: (row: T, update: (patch: Partial<T>) => void) => ReactNode;
+  /** Highlight `{{variables}}` in keys and values using this context. */
+  variables?: VariableContext;
 };
 
 /**
@@ -29,7 +32,33 @@ export function KeyValueTable<T extends KeyValue>({
   valuePlaceholder = "Value",
   renderValue,
   renderExtra,
+  variables,
 }: Props<T>): JSX.Element {
+  const textInput = (
+    ariaLabel: string,
+    placeholder: string,
+    value: string,
+    set: (v: string) => void,
+  ) =>
+    variables ? (
+      <VariableInput
+        className={`${styles.input} ${styles.varInput}`}
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        value={value}
+        variables={variables}
+        onChange={set}
+      />
+    ) : (
+      <input
+        className={styles.input}
+        aria-label={ariaLabel}
+        placeholder={placeholder}
+        spellCheck={false}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+      />
+    );
   const ghost = makeRow();
   const all = [...rows, ghost];
 
@@ -72,31 +101,19 @@ export function KeyValueTable<T extends KeyValue>({
                 )}
               </td>
               <td>
-                <input
-                  className={styles.input}
-                  aria-label={`${label} key ${i + 1}`}
-                  placeholder={keyPlaceholder}
-                  spellCheck={false}
-                  value={row.key}
-                  onChange={(e) => patch({ key: e.target.value } as Partial<T>)}
-                />
+                {textInput(`${label} key ${i + 1}`, keyPlaceholder, row.key, (key) =>
+                  patch({ key } as Partial<T>),
+                )}
               </td>
               {renderExtra && (
                 <td className={styles.extra}>{!isGhost && renderExtra(row, patch)}</td>
               )}
               <td>
-                {renderValue && !isGhost ? (
-                  renderValue(row, patch)
-                ) : (
-                  <input
-                    className={styles.input}
-                    aria-label={`${label} value ${i + 1}`}
-                    placeholder={valuePlaceholder}
-                    spellCheck={false}
-                    value={row.value}
-                    onChange={(e) => patch({ value: e.target.value } as Partial<T>)}
-                  />
-                )}
+                {renderValue && !isGhost
+                  ? renderValue(row, patch)
+                  : textInput(`${label} value ${i + 1}`, valuePlaceholder, row.value, (value) =>
+                      patch({ value } as Partial<T>),
+                    )}
               </td>
               <td className={styles.actions}>
                 {!isGhost && (

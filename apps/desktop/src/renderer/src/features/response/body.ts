@@ -71,3 +71,22 @@ export function suggestFileName(
   }
   return `${base}.${ext}`;
 }
+
+export type GraphqlError = { message: string; path?: string };
+
+/** The `errors` of a GraphQL-style response body, if it has any. */
+export function graphqlErrors(value: unknown): GraphqlError[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const errors = (value as { errors?: unknown }).errors;
+  if (!Array.isArray(errors)) return [];
+  return errors
+    .filter((e): e is { message: string; path?: unknown } => {
+      return (
+        !!e && typeof e === "object" && typeof (e as { message?: unknown }).message === "string"
+      );
+    })
+    .map((e) => ({
+      message: e.message,
+      ...(Array.isArray(e.path) ? { path: e.path.join(".") } : {}),
+    }));
+}

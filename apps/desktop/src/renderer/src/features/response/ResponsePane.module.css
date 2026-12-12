@@ -180,3 +180,77 @@
   color: var(--text-muted);
   text-align: center;
 }
+
+.assertions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+.assertions li {
+  display: flex;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.assertions li[data-passed="true"] .assertIcon {
+  color: var(--status-2xx);
+}
+
+.assertions li[data-passed="false"] {
+  color: var(--danger);
+}
+
+.assertIcon {
+  flex: none;
+  width: 16px;
+  font-weight: 700;
+}
+
+.assertSummary {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--status-2xx);
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+.assertSummary[data-failed="true"] {
+  color: var(--danger);
+}
+
+.gqlErrors {
+  margin: 0 8px 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: rgba(240, 96, 90, 0.1);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.gqlErrors strong {
+  color: var(--danger);
+}
+
+.gqlErrors ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.gqlErrors code {
+  color: var(--syntax-key);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

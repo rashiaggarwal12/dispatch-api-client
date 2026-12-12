@@ -87,6 +87,8 @@ type Props = {
   placeholder?: string;
   /** Called once with the view, e.g. to open the search panel from outside. */
   onView?: (view: EditorView | null) => void;
+  /** Extra extensions (e.g. GraphQL support); reapplied when they change. */
+  extensions?: Extension;
 };
 
 /** A CodeMirror 6 editor. The document is only replaced when `value` changes from outside. */
@@ -98,10 +100,12 @@ export function CodeEditor({
   label,
   placeholder,
   onView,
+  extensions,
 }: Props): JSX.Element {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const langCompartment = useRef(new Compartment());
+  const extraCompartment = useRef(new Compartment());
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -130,6 +134,7 @@ export function CodeEditor({
           EditorView.contentAttributes.of({ "aria-label": label }),
           placeholder ? placeholderExt(placeholder) : [],
           langCompartment.current.of(languageFor(language)),
+          extraCompartment.current.of(extensions ?? []),
           EditorView.updateListener.of((u) => {
             if (u.docChanged) onChangeRef.current?.(u.state.doc.toString());
           }),
@@ -157,6 +162,10 @@ export function CodeEditor({
   useEffect(() => {
     view.current?.dispatch({ effects: langCompartment.current.reconfigure(languageFor(language)) });
   }, [language]);
+
+  useEffect(() => {
+    view.current?.dispatch({ effects: extraCompartment.current.reconfigure(extensions ?? []) });
+  }, [extensions]);
 
   return <div ref={host} style={{ height: "100%", minHeight: 0 }} />;
 }

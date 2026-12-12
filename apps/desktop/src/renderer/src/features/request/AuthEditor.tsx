@@ -62,14 +62,19 @@ function Secret({
   );
 }
 
-export function AuthEditor({ tab }: { tab: Tab }): JSX.Element {
-  const { updateDraft } = useTabsStore.getState();
-  const auth = tab.draft.auth;
-  const setAuth = (next: Auth): void =>
-    updateDraft(tab.id, (d) => {
-      d.auth = next;
-    });
+type FieldsProps = {
+  auth: Auth;
+  onChange: (auth: Auth) => void;
+  /** Where the inherited auth comes from, for the explanation. */
+  level?: "request" | "folder" | "collection";
+};
 
+/** Auth type picker and fields, shared by requests, folders and collections. */
+export function AuthFields({
+  auth,
+  onChange: setAuth,
+  level = "request",
+}: FieldsProps): JSX.Element {
   return (
     <div className={styles.auth}>
       <label className={btn.field}>
@@ -79,7 +84,7 @@ export function AuthEditor({ tab }: { tab: Tab }): JSX.Element {
           value={auth.type}
           onChange={(e) => setAuth(emptyAuth(e.target.value as Auth["type"]))}
         >
-          {TYPES.map((t) => (
+          {TYPES.filter((t) => level !== "collection" || t.id !== "inherit").map((t) => (
             <option key={t.id} value={t.id}>
               {t.label}
             </option>
@@ -90,8 +95,9 @@ export function AuthEditor({ tab }: { tab: Tab }): JSX.Element {
       {auth.type === "none" && <p className={styles.note}>No auth is sent with this request.</p>}
       {auth.type === "inherit" && (
         <p className={styles.note}>
-          Uses the auth of the nearest folder or collection that sets one. If none does, no auth is
-          sent.
+          {level === "request"
+            ? "Uses the auth of the nearest folder or collection that sets one. If none does, no auth is sent."
+            : "Requests that inherit auth use the auth of the parent folder or collection."}
         </p>
       )}
       {auth.type === "bearer" && (
@@ -148,11 +154,25 @@ export function AuthEditor({ tab }: { tab: Tab }): JSX.Element {
           </label>
         </>
       )}
-      {auth.type !== "none" && auth.type !== "inherit" && (
+      {level === "request" && auth.type !== "none" && auth.type !== "inherit" && (
         <p className={styles.note}>
           A header with the same name in the Headers tab takes priority.
         </p>
       )}
     </div>
+  );
+}
+
+export function AuthEditor({ tab }: { tab: Tab }): JSX.Element {
+  const { updateDraft } = useTabsStore.getState();
+  return (
+    <AuthFields
+      auth={tab.draft.auth}
+      onChange={(next) =>
+        updateDraft(tab.id, (d) => {
+          d.auth = next;
+        })
+      }
+    />
   );
 }

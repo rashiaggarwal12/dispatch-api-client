@@ -1,11 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage } from "electron";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createDialogs } from "./dialogs";
 import { HttpEngine } from "./http/engine";
 import { registerIpcHandlers } from "./ipc";
 import { createRegistrar } from "./ipc/validated";
-import { log } from "./log";
+import { log, logMasker } from "./log";
 import { openLocalStore } from "./store";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -79,7 +79,10 @@ const engine = new HttpEngine({ version: app.getVersion() });
 void app
   .whenReady()
   .then(async () => {
-    const store = await openLocalStore(join(app.getPath("userData"), "dispatch.db"));
+    const store = await openLocalStore(join(app.getPath("userData"), "dispatch.db"), safeStorage);
+    if (!store.secrets.persistent) {
+      log.warn("secrets: OS encryption is unavailable, secrets are kept for this session only");
+    }
     const handle = createRegistrar(ipcMain, { isTrustedSender: isAppUrl, logger: log });
     registerIpcHandlers(handle, {
       engine,
@@ -87,6 +90,7 @@ void app
       dialogs: createDialogs(() => mainWindow),
       appInfo: { version: app.getVersion(), platform: process.platform },
       logger: log,
+      onSecrets: (values) => logMasker.add(values),
     });
     app.on("will-quit", () => store.db.close());
     createWindow();

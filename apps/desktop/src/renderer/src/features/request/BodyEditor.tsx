@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { newId, type MultipartField, type RequestBody } from "@dispatch/shared";
 import type { Tab } from "../../../../common/schemas";
+import { GraphqlQueryEditor } from "./GraphqlQueryEditor";
 import { CodeEditor } from "../../components/CodeEditor";
 import { KeyValueTable } from "../../components/KeyValueTable";
 import { useTabsStore } from "../../store/useTabsStore";
@@ -211,17 +212,11 @@ export function BodyEditor({ tab }: { tab: Tab }): JSX.Element {
             />
           </label>
           <div className={styles.split}>
-            <div className={styles.pane}>
-              <span className={styles.paneLabel}>Query</span>
-              <div className={styles.editor}>
-                <CodeEditor
-                  label="GraphQL query"
-                  value={body.query}
-                  placeholder="query { … }"
-                  onChange={(query) => setBody({ ...body, query })}
-                />
-              </div>
-            </div>
+            <GraphqlQueryEditor
+              tab={tab}
+              query={body.query}
+              onChange={(query) => setBody({ ...body, query })}
+            />
             <div className={styles.pane}>
               <span className={styles.paneLabel}>Variables (JSON)</span>
               <div className={styles.editor}>

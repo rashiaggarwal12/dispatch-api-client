@@ -102,3 +102,45 @@
   color: var(--text-muted);
   font-size: 12px;
 }
+
+.envSelect {
+  height: 26px;
+  max-width: 200px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.paletteButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(360px, 40vw);
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.paletteButton kbd {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.warning {
+  margin-left: 12px;
+  color: var(--status-4xx);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

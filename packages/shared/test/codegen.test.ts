@@ -93,6 +93,22 @@ describe("toHttpParts", () => {
       const masked = toHttpParts(requests[name]!, { secrets: ["Ada", "a b&c", "Hi"], mask: true });
       expect(JSON.stringify(masked)).not.toMatch(/Ada|a b&c|"Hi"/);
     }
+    const basic = toHttpParts(
+      newRequestDef({
+        url: "https://x.test",
+        auth: { type: "basic", username: "u", password: "p" },
+      }),
+      { mask: true },
+    );
+    expect(basic.headers).toEqual([["Authorization", "Basic ••••••"]]);
+    const apikey = toHttpParts(
+      newRequestDef({
+        url: "https://x.test",
+        auth: { type: "apikey", key: "k", value: "a b", in: "query" },
+      }),
+      { mask: true },
+    );
+    expect(apikey.url).toBe("https://x.test?k=••••••");
     const none = toHttpParts(newRequestDef({ url: "x" }), { secrets: ["x"], mask: true });
     expect(none.body).toEqual({ kind: "none" });
   });

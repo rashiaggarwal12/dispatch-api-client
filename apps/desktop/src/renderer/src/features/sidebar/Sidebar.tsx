@@ -1,86 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Item } from "@dispatch/shared";
 import { SubTabs } from "../../components/SubTabs";
 import { useExecutionStore } from "../../store/useExecutionStore";
 import { useHistoryStore } from "../../store/useHistoryStore";
 import { useTabsStore } from "../../store/useTabsStore";
+import { useEnvStore } from "../../store/useEnvStore";
 import { useTreeStore } from "../../store/useTreeStore";
+import { CollectionTree } from "./CollectionTree";
+import { EnvironmentsPanel } from "./EnvironmentsPanel";
 import btn from "../../components/Button.module.css";
 import styles from "./Sidebar.module.css";
 
-type Section = "collections" | "history";
-
-function CollectionsList(): JSX.Element {
-  const items = useTreeStore((s) => s.items);
-  const loaded = useTreeStore((s) => s.loaded);
-  const error = useTreeStore((s) => s.error);
-  const activeItemId = useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId)?.itemId);
-  const childrenOf = useMemo(() => {
-    const map = new Map<string | null, Item[]>();
-    for (const item of items) {
-      const list = map.get(item.parentId) ?? [];
-      list.push(item);
-      map.set(item.parentId, list);
-    }
-    return map;
-  }, [items]);
-
-  if (error) {
-    return (
-      <div role="alert" className={styles.error}>
-        Could not load collections: {error}
-      </div>
-    );
-  }
-  if (!loaded) return <p className={styles.empty}>Loading…</p>;
-  const roots = childrenOf.get(null) ?? [];
-  if (roots.length === 0) {
-    return (
-      <div className={styles.empty}>
-        <p>No collections yet.</p>
-        <p>Save a request (Ctrl+S) to create your first collection.</p>
-      </div>
-    );
-  }
-
-  const render = (item: Item, depth: number): JSX.Element => {
-    const kids = childrenOf.get(item.id) ?? [];
-    if (item.kind === "request") {
-      return (
-        <li key={item.id} role="treeitem" aria-selected={item.id === activeItemId}>
-          <button
-            type="button"
-            className={styles.row}
-            style={{ paddingLeft: 8 + depth * 14 }}
-            data-active={item.id === activeItemId}
-            onClick={() => useTabsStore.getState().openItem(item)}
-          >
-            <span
-              className={`${styles.method} ${styles[`m${item.request?.method ?? "GET"}`] ?? ""}`}
-            >
-              {item.request?.method ?? "GET"}
-            </span>
-            <span className={styles.name}>{item.name}</span>
-          </button>
-        </li>
-      );
-    }
-    return (
-      <li key={item.id} role="treeitem" aria-expanded="true" aria-selected={false}>
-        <div className={styles.group} style={{ paddingLeft: 8 + depth * 14 }}>
-          {item.kind === "collection" ? "▤" : "▸"} {item.name}
-        </div>
-        {kids.length > 0 && <ul role="group">{kids.map((k) => render(k, depth + 1))}</ul>}
-      </li>
-    );
-  };
-
-  return (
-    <ul className={styles.list} role="tree" aria-label="Collections">
-      {roots.map((r) => render(r, 0))}
-    </ul>
-  );
-}
+export type SidebarSection = "collections" | "environments" | "history";
 
 function dayLabel(iso: string): string {
   const d = new Date(iso);
@@ -213,11 +143,17 @@ function HistoryList(): JSX.Element {
   );
 }
 
-export function Sidebar(): JSX.Element {
-  const [section, setSection] = useState<Section>("collections");
+type Props = {
+  section: SidebarSection;
+  onSection: (s: SidebarSection) => void;
+  onImport: () => void;
+};
+
+export function Sidebar({ section, onSection: setSection, onImport }: Props): JSX.Element {
   useEffect(() => {
     void useTreeStore.getState().load();
     void useHistoryStore.getState().load();
+    void useEnvStore.getState().load();
   }, []);
   useEffect(() => {
     if (section === "history") void useHistoryStore.getState().load();
@@ -225,17 +161,20 @@ export function Sidebar(): JSX.Element {
 
   return (
     <nav className={styles.sidebar} aria-label="Sidebar">
-      <SubTabs<Section>
+      <SubTabs<SidebarSection>
         label="Sidebar sections"
         value={section}
         onChange={setSection}
         tabs={[
           { id: "collections", label: "Collections" },
+          { id: "environments", label: "Envs" },
           { id: "history", label: "History" },
         ]}
       />
       <div className={styles.body}>
-        {section === "collections" ? <CollectionsList /> : <HistoryList />}
+        {section === "collections" && <CollectionTree onImport={onImport} />}
+        {section === "environments" && <EnvironmentsPanel />}
+        {section === "history" && <HistoryList />}
       </div>
     </nav>
   );

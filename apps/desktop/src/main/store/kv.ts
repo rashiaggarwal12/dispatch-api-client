@@ -21,6 +21,14 @@ export class KvRepo {
     );
   }
 
+  /** Keys that start with `prefix`. */
+  keys(prefix: string): string[] {
+    const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`);
+    return this.db
+      .all<{ key: string }>("SELECT key FROM kv WHERE key LIKE ? ESCAPE '\\'", [`${escaped}%`])
+      .map((r) => r.key);
+  }
+
   delete(key: string): void {
     this.db.run("DELETE FROM kv WHERE key = ?", [key]);
   }

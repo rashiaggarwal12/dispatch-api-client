@@ -2,18 +2,21 @@ import { useState } from "react";
 import type { Tab } from "../../../../common/schemas";
 import { KeyValueTable } from "../../components/KeyValueTable";
 import { SubTabs } from "../../components/SubTabs";
+import { useVariableContext } from "../../lib/variables";
 import { useTabsStore } from "../../store/useTabsStore";
+import { AssertionsEditor } from "./AssertionsEditor";
 import { AuthEditor } from "./AuthEditor";
 import { BodyEditor } from "./BodyEditor";
 import { SettingsEditor } from "./SettingsEditor";
 import styles from "./RequestEditor.module.css";
 
-type Section = "params" | "headers" | "body" | "auth" | "settings";
+type Section = "params" | "headers" | "body" | "auth" | "assertions" | "settings";
 
 export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
   const [section, setSection] = useState<Section>("params");
   const { updateDraft, setParams } = useTabsStore.getState();
   const d = tab.draft;
+  const variables = useVariableContext(tab.itemId);
   const count = (rows: { enabled: boolean; key: string }[]): number =>
     rows.filter((r) => r.enabled && r.key !== "").length;
 
@@ -28,6 +31,11 @@ export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
           { id: "headers", label: "Headers", badge: count(d.headers) },
           { id: "body", label: "Body", ...(d.body.type !== "none" ? { badge: "•" } : {}) },
           { id: "auth", label: "Auth", ...(d.auth.type !== "none" ? { badge: "•" } : {}) },
+          {
+            id: "assertions",
+            label: "Assertions",
+            badge: d.assertions.filter((a) => a.enabled).length,
+          },
           { id: "settings", label: "Settings" },
         ]}
       />
@@ -36,6 +44,7 @@ export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
           <KeyValueTable
             label="Query params"
             rows={d.params}
+            variables={variables}
             onChange={(rows) => setParams(tab.id, rows)}
           />
         )}
@@ -43,6 +52,7 @@ export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
           <KeyValueTable
             label="Headers"
             rows={d.headers}
+            variables={variables}
             onChange={(rows) =>
               updateDraft(tab.id, (draft) => {
                 draft.headers = rows;
@@ -52,6 +62,7 @@ export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
         )}
         {section === "body" && <BodyEditor tab={tab} />}
         {section === "auth" && <AuthEditor tab={tab} />}
+        {section === "assertions" && <AssertionsEditor tab={tab} />}
         {section === "settings" && <SettingsEditor tab={tab} />}
       </div>
     </div>

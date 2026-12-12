@@ -113,8 +113,16 @@ export function toHttpParts(def: RequestDef, opts: CodegenOptions = {}): HttpPar
     verifyTls: def.settings.verifyTls,
     timeoutMs: def.settings.timeoutMs,
   };
-  if (!opts.mask || !opts.secrets?.length) return result;
-  const m = (s: string): string => maskText(s, opts.secrets ?? []);
+  if (!opts.mask) return result;
+  // Values built from auth (e.g. a base64 Basic header) are credentials even if the raw
+  // password never appears in them.
+  const secrets = [
+    ...(opts.secrets ?? []),
+    ...parts.headers.map(([, v]) => v.replace(/^(?:Bearer|Basic)\s+/i, "")),
+    ...parts.query.flatMap(([, v]) => [v, encodeQueryComponent(v)]),
+  ].filter((s) => s !== "");
+  if (secrets.length === 0) return result;
+  const m = (s: string): string => maskText(s, secrets);
   return {
     ...result,
     url: m(result.url),

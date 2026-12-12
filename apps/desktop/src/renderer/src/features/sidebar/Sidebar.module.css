@@ -141,3 +141,203 @@
   color: var(--danger);
   font-size: 12px;
 }
+
+.rowWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rowWrap:hover,
+.rowWrap:focus-within {
+  background: var(--bg-input);
+}
+
+.rowWrap[data-active="true"] {
+  background: var(--bg-input);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.rowWrap[data-dragging] {
+  opacity: 0.5;
+}
+
+.rowWrap[data-drop="inside"] {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+
+.rowWrap[data-drop="before"] {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.rowWrap[data-drop="after"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.rowWrap .row {
+  flex: 1;
+  min-width: 0;
+  padding-left: 0;
+  background: none;
+}
+
+.rowWrap .row:hover {
+  background: none;
+}
+
+.chevron {
+  flex: none;
+  width: 12px;
+  color: var(--text-muted);
+}
+
+.emptyFolder {
+  margin: 0;
+  padding: 3px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.menuWrap {
+  position: relative;
+  flex: none;
+}
+
+.menuButton {
+  width: 26px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.rowWrap:hover .menuButton,
+.rowWrap:focus-within .menuButton,
+.menuButton[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.menuButton:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.menu {
+  position: absolute;
+  right: 4px;
+  top: 100%;
+  z-index: 20;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--bg-input);
+}
+
+.menuItem[data-danger] {
+  color: var(--danger);
+}
+
+.inlineForm {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.rename {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.notice {
+  margin: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: min(640px, 80vw);
+}
+
+.settingsHead {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: rgba(240, 160, 75, 0.15);
+  color: var(--status-4xx);
+  font-size: 12px;
+}
+
+.secretCell {
+  display: flex;
+  align-items: center;
+}
+
+.reveal {
+  flex: none;
+  margin-right: 4px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.secretToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1;
+}

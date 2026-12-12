@@ -1,9 +1,15 @@
 import { z } from "zod";
 import {
+  EnvironmentSchema,
   HttpMethodSchema,
   ItemSchema,
   RequestDefSchema,
+  SendRequestInputSchema,
+  type Environment,
   type ExecutionResult,
+  type ImportReport,
+  type Item,
+  type RequestDef,
 } from "@dispatch/shared";
 
 /** One open tab. `itemId` is null for a scratch request that hasn't been saved. */
@@ -61,3 +67,59 @@ export const SaveBodyInputSchema = z.object({
 });
 
 export type PickedFile = { path: string; name: string; sizeBytes: number };
+
+export const CreateItemInputSchema = z.object({
+  parentId: z.string().uuid(),
+  kind: z.enum(["folder", "request"]),
+  name: z.string().trim().min(1).max(200),
+  request: RequestDefSchema.optional(),
+});
+export type CreateItemInput = z.infer<typeof CreateItemInputSchema>;
+
+/** Move `id` under `parentId` (null = top level, collections only), before `beforeId` or last. */
+export const MoveItemInputSchema = z.object({
+  id: z.string().uuid(),
+  parentId: z.string().uuid().nullable(),
+  beforeId: z.string().uuid().nullable(),
+});
+export type MoveItemInput = z.infer<typeof MoveItemInputSchema>;
+
+export const SaveEnvironmentInputSchema = EnvironmentSchema;
+
+export const CreateEnvironmentInputSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+});
+
+export const SetActiveEnvironmentInputSchema = z.object({ id: z.string().uuid().nullable() });
+
+export type EnvironmentsState = {
+  environments: Environment[];
+  globalsId: string;
+  activeId: string | null;
+  /** False when the OS can't encrypt: secrets then last only until the app closes. */
+  secretsPersistent: boolean;
+};
+
+export const ImportTextInputSchema = z.object({
+  text: z
+    .string()
+    .min(1)
+    .max(50 * 1024 * 1024),
+});
+
+export type ImportOutcome =
+  | { kind: "collection"; collection: Item; report: ImportReport }
+  | { kind: "request"; request: RequestDef; warnings: string[] };
+
+export const ExportInputSchema = z.object({
+  collectionId: z.string().uuid(),
+  format: z.enum(["dispatch", "postman"]),
+});
+export type ExportInput = z.infer<typeof ExportInputSchema>;
+
+export const FetchSchemaInputSchema = SendRequestInputSchema;
+
+export const CachedSchemaInputSchema = z.object({ url: z.string().max(10_000) });
+
+export type GraphqlSchemaResult =
+  { ok: true; fetchedAt: string; introspection: unknown } | { ok: false; message: string };

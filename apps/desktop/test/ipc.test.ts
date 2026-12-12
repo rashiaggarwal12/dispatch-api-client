@@ -34,6 +34,8 @@ async function setup(executeResult: Partial<ExecutionResult> = {}) {
   const dialogs: Dialogs = {
     pickFile: vi.fn(async () => ({ path: "C:/f.txt", name: "f.txt", sizeBytes: 3 })),
     saveFile: vi.fn(async () => true),
+    openText: vi.fn(async () => null),
+    saveText: vi.fn(async () => true),
   };
   registerIpcHandlers(handle, {
     engine,
@@ -228,5 +230,75 @@ describe("IPC store handlers", () => {
     await expect(invoke(IPC.dialogSaveBody, { suggestedName: 1 })).rejects.toBeInstanceOf(
       IpcValidationError,
     );
+  });
+});
+
+describe("IPC tree, environment and import handlers", () => {
+  it.each([
+    [IPC.itemsMove, { id: "x", parentId: null, beforeId: null }],
+    [IPC.itemsCreate, { parentId: newId(), kind: "collection", name: "c" }],
+    [IPC.itemsCreate, { parentId: newId(), kind: "folder", name: "" }],
+    [IPC.environmentsSave, { id: newId(), name: "e", variables: "nope" }],
+    [IPC.environmentsSetActive, { id: 3 }],
+    [IPC.importText, { text: "" }],
+    [IPC.exportCollection, { collectionId: newId(), format: "har" }],
+    [IPC.httpCachedSchema, {}],
+  ])("rejects bad input on %s", async (channel, payload) => {
+    const { invoke } = await setup();
+    await expect(invoke(channel, payload)).rejects.toBeInstanceOf(IpcValidationError);
+  });
+
+  it("creates, moves, duplicates and deletes items", async () => {
+    const { invoke } = await setup();
+    const c = (await invoke(IPC.itemsCreateCollection, { name: "C" })) as { id: string };
+    const folder = (await invoke(IPC.itemsCreate, {
+      parentId: c.id,
+      kind: "folder",
+      name: "F",
+    })) as { id: string; auth: unknown };
+    expect(folder.auth).toEqual({ type: "inherit" });
+    await expect(
+      invoke(IPC.itemsCreate, { parentId: c.id, kind: "request", name: "R" }),
+    ).rejects.toThrow(/request details/);
+    const req = (await invoke(IPC.itemsCreate, {
+      parentId: c.id,
+      kind: "request",
+      name: "R",
+      request: newRequestDef(),
+    })) as { id: string };
+    await invoke(IPC.itemsMove, { id: req.id, parentId: folder.id, beforeId: null });
+    const copy = (await invoke(IPC.itemsDuplicate, { id: folder.id })) as { name: string };
+    expect(copy.name).toBe("F copy");
+    await expect(invoke(IPC.itemsDelete, { id: folder.id })).resolves.toBe(2);
+    const names = ((await invoke(IPC.itemsList)) as { name: string }[]).map((i) => i.name);
+    expect(names.sort()).toEqual(["C", "F copy", "R"]);
+  });
+
+  it("reports environment state and switches the active environment", async () => {
+    const { invoke } = await setup();
+    const env = (await invoke(IPC.environmentsCreate, { name: "Dev" })) as { id: string };
+    await invoke(IPC.environmentsSetActive, { id: env.id });
+    const state = (await invoke(IPC.environmentsState)) as {
+      environments: { name: string }[];
+      activeId: string;
+      secretsPersistent: boolean;
+    };
+    expect(state.environments.map((e) => e.name)).toEqual(["Globals", "Dev"]);
+    expect(state.activeId).toBe(env.id);
+    expect(state.secretsPersistent).toBe(false);
+    await invoke(IPC.environmentsDelete, { id: env.id });
+    expect(((await invoke(IPC.environmentsState)) as { activeId: null }).activeId).toBeNull();
+  });
+
+  it("imports cURL text and asks before reading or writing files", async () => {
+    const { invoke, dialogs } = await setup();
+    await expect(invoke(IPC.importText, { text: "curl https://x.test" })).resolves.toMatchObject({
+      kind: "request",
+    });
+    await expect(invoke(IPC.importFile)).resolves.toBeNull();
+    expect(dialogs.openText).toHaveBeenCalledTimes(1);
+    await expect(
+      invoke(IPC.httpCachedSchema, { url: "https://x.test/graphql" }),
+    ).resolves.toBeNull();
   });
 });

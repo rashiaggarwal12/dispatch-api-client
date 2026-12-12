@@ -103,3 +103,27 @@
   color: var(--text-muted);
   font-size: 12px;
 }
+
+.paneLabel:has(.schemaTools) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.schemaTools {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.schemaStatus {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schemaStatus[data-status="error"] {
+  color: var(--danger);
+}

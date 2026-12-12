@@ -31,6 +31,8 @@ type TabsState = {
   setParams: (id: string, params: KeyValue[]) => void;
   /** The tab's draft was saved as `item`. */
   markSaved: (id: string, item: Item) => void;
+  /** Keep tabs of saved items in step with the tree: renames, and items that were deleted. */
+  syncWithTree: (items: Item[]) => void;
 };
 
 export const useTabsStore = create<TabsState>()(
@@ -138,6 +140,22 @@ export const useTabsStore = create<TabsState>()(
         tab.itemId = item.id;
         tab.name = item.name;
         tab.dirty = false;
+      }),
+
+    syncWithTree: (items) =>
+      set((s) => {
+        const byId = new Map(items.map((i) => [i.id, i]));
+        for (const tab of s.tabs) {
+          if (!tab.itemId) continue;
+          const item = byId.get(tab.itemId);
+          if (!item || item.deleted) {
+            // The request is gone: keep the draft as an unsaved scratch request.
+            tab.itemId = null;
+            tab.dirty = true;
+          } else if (item.name !== tab.name) {
+            tab.name = item.name;
+          }
+        }
       }),
   })),
 );

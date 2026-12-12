@@ -19,11 +19,23 @@ export function maskForHistory(
   parentAuths: (Auth | undefined)[] = [],
   extraSecrets: readonly string[] = [],
 ): { request: RequestDef; result: ExecutionResult } {
-  const secrets = [...extraSecrets, ...authSecrets(resolveAuth(def.auth, parentAuths))];
+  const secrets = [...extraSecrets, ...authSecrets(resolveAuth(def.auth, parentAuths))].filter(
+    (s) => s !== "",
+  );
+  let response = result.response;
+  if (response && secrets.length > 0) {
+    // A server that echoes the request back would otherwise leave the secret in history.
+    const text = Buffer.from(response.bodyBase64, "base64").toString("utf8");
+    const masked = maskText(text, secrets);
+    if (masked !== text) {
+      response = { ...response, bodyBase64: Buffer.from(masked, "utf8").toString("base64") };
+    }
+  }
   return {
     request: maskRequestDef(def, secrets),
     result: {
       ...result,
+      ...(response ? { response } : {}),
       request: {
         ...result.request,
         url: maskText(result.request.url, secrets),

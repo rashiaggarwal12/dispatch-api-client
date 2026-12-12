@@ -25,8 +25,10 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
     expect(globals.apiKeys).toEqual([
       "app",
       "dialog",
+      "environments",
       "history",
       "http",
+      "importExport",
       "items",
       "on",
       "settings",
