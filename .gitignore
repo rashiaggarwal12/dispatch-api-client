@@ -12,6 +12,9 @@ playwright-report/
 .DS_Store
 *.tsbuildinfo
 
+# Supabase CLI cache
+supabase/.temp/
+
 # Notes (only README is published)
 *.md
 !README.md

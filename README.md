@@ -2,7 +2,7 @@
 
 A fast, offline-first desktop API client built with Electron, React and TypeScript.
 
-> Work in progress. Done so far: the HTTP engine, a full request builder (params, headers, every body type, auth, settings, assertions), a response viewer (JSON tree, raw, headers, timing waterfall, assertion results, image preview), tabs that survive restarts, local history, collections with folders and drag-and-drop, environments with encrypted secret variables, Postman v2.1 and cURL import, Dispatch/Postman export, code snippets, GraphQL mode with schema introspection, and a command palette.
+> Work in progress. Done so far: the HTTP engine, a full request builder (params, headers, every body type, auth, settings, assertions), a response viewer (JSON tree, raw, headers, timing waterfall, assertion results, image preview), tabs that survive restarts, local history, collections with folders and drag-and-drop, environments with encrypted secret variables, Postman v2.1 and cURL import, Dispatch/Postman export, code snippets, GraphQL mode with schema introspection, a command palette, and the backend API (REST + GraphQL, sync push/pull) for team workspaces. The desktop app doesn't talk to the backend yet.
 
 ## Features
 
@@ -41,7 +41,26 @@ On macOS, `Cmd` replaces `Ctrl`.
 pnpm install
 pnpm dev          # desktop app with hot reload
 pnpm dev:echo     # local echo server on http://127.0.0.1:4555 (HTTPS on 4556)
+pnpm dev:server   # backend API on http://127.0.0.1:4000 (needs .env, see below)
 ```
+
+## Backend (`apps/server`)
+
+Fastify + Mercurius on a hosted Supabase project (no Docker needed).
+
+1. Create a Supabase project. Copy `.env.example` to `.env` at the repo root and fill in `SUPABASE_URL` (Project Settings → API) and `DATABASE_URL` (Connect → Session pooler URI, with your database password). Never put the `service_role` key in `.env`; the server doesn't need it.
+2. `pnpm db:push` applies `supabase/migrations` to that database with the Supabase CLI.
+3. `pnpm dev:server` starts the API. OpenAPI docs are at <http://127.0.0.1:4000/docs>, GraphQL at `/graphql`.
+
+What it serves:
+
+- **REST** under `/api/v1`: `health`, `me`, workspaces, invites, members, and `sync/push` / `sync/pull`. Every request except `health` needs `Authorization: Bearer <Supabase access token>`; tokens are checked against the project's JWKS. Errors always look like `{ "error": { "code", "message", "field?" } }`.
+- **GraphQL** at `/graphql`: `me`, `workspace(id)` with members, collections (with request and folder counts), activity and stats, plus `renameWorkspace` and `updateMemberRole`. Lookups are batched with DataLoader, so the query count doesn't grow with the number of collections. Depth is limited to 6, and introspection is off in production.
+- **Roles:** viewers pull and query, editors also push, owners also invite, change roles, remove members, and rename or delete the workspace.
+- **Sync:** a push holds up to 500 changes and is applied in one transaction; rows whose version doesn't match come back as conflicts. Secret variable values are rejected, so they never reach the server. Each push writes one activity event, and events older than 30 days are deleted daily.
+- **Limits:** 100 requests a minute per user (10 for invites), 2 MB bodies (5 MB for push).
+
+The database has row-level security on every table: members can read their own workspaces' rows (for Realtime), and clients can't write anything directly.
 
 ## Scripts
 
@@ -52,11 +71,15 @@ pnpm dev:echo     # local echo server on http://127.0.0.1:4555 (HTTPS on 4556)
 | `pnpm lint` / `pnpm format:check` / `pnpm typecheck` | Quality checks                                                |
 | `pnpm test`                                          | Vitest in every package                                       |
 | `pnpm test:e2e`                                      | Builds the desktop app and runs the Playwright Electron tests |
+| `pnpm dev:server`                                    | Runs the backend API with reload                              |
+| `pnpm db:push`                                       | Applies the Supabase migrations to `DATABASE_URL`             |
 
 ## Layout
 
 ```
 apps/desktop          Electron app (main, preload, renderer)
+apps/server           backend API (Fastify REST + Mercurius GraphQL)
+supabase/migrations   database schema, RLS policies and triggers
 packages/shared       zod schemas and pure shared logic
 packages/json-viewer  framework-free <json-viewer> web component
 tests/echo-server     local HTTP/HTTPS/GraphQL server for engine and e2e tests

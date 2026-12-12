@@ -18,7 +18,7 @@
     "test": "pnpm -r --if-present test",
     "test:e2e": "pnpm --filter @dispatch/desktop build && playwright test",
     "package": "pnpm --filter @dispatch/desktop package",
-    "db:push": "pnpm dlx supabase db push"
+    "db:push": "node scripts/db-push.mjs"
   },
   "devDependencies": {
     "@dispatch/echo-server": "workspace:^",
