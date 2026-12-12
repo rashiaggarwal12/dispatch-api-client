@@ -1,0 +1,336 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`generateCode snapshots > axios — form 1`] = `
+"import axios from "axios";
+
+const body = new URLSearchParams([
+  ["user", "ada"],
+  ["pass", "a b&c"],
+]);
+
+const response = await axios({
+  method: "post",
+  url: "https://api.example.test/login",
+  headers: {
+    "Authorization": "Basic dTpw",
+    "Content-Type": "application/x-www-form-urlencoded",
+  },
+  data: body,
+  timeout: 30000,
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > axios — get 1`] = `
+"import axios from "axios";
+
+const response = await axios({
+  method: "get",
+  url: "https://api.example.test/users?limit=10",
+  headers: {
+    "Accept": "application/json",
+    "Authorization": "Bearer s3cret-token",
+  },
+  timeout: 30000,
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > axios — graphql 1`] = `
+"import axios from "axios";
+
+const response = await axios({
+  method: "post",
+  url: "https://api.example.test/graphql",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  data: "{\\"query\\":\\"{ me { id } }\\",\\"variables\\":{\\"a\\":1}}",
+  timeout: 30000,
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > axios — json 1`] = `
+"import axios from "axios";
+import https from "node:https";
+
+const response = await axios({
+  method: "post",
+  url: "https://api.example.test/users",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  data: "{\\"name\\":\\"Ada O'Brien\\"}",
+  maxRedirects: 0,
+  timeout: 5000,
+  httpsAgent: new https.Agent({ rejectUnauthorized: false }),
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > axios — multipart 1`] = `
+"import axios from "axios";
+import { openAsBlob } from "node:fs";
+
+const body = new FormData();
+body.append("title", "Hi");
+body.append("file", await openAsBlob("/tmp/a.png"), "a.png");
+
+const response = await axios({
+  method: "put",
+  url: "https://api.example.test/upload?api_key=k",
+  headers: {
+    "X-A": "1, 2",
+  },
+  data: body,
+  timeout: 30000,
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > axios — text 1`] = `
+"import axios from "axios";
+
+const response = await axios({
+  method: "patch",
+  url: "http://api.example.test/notes",
+  headers: {
+    "Content-Type": "text/csv",
+  },
+  data: "line 1\\nline 2",
+  timeout: 30000,
+});
+
+console.log(response.status, response.data);"
+`;
+
+exports[`generateCode snapshots > curl — form 1`] = `
+"curl -X POST 'https://api.example.test/login' \\
+  -H 'Authorization: Basic dTpw' \\
+  -H 'Content-Type: application/x-www-form-urlencoded' \\
+  --data-raw 'user=ada&pass=a+b%26c' \\
+  -L"
+`;
+
+exports[`generateCode snapshots > curl — get 1`] = `
+"curl 'https://api.example.test/users?limit=10' \\
+  -H 'Accept: application/json' \\
+  -H 'Authorization: Bearer s3cret-token' \\
+  -L"
+`;
+
+exports[`generateCode snapshots > curl — graphql 1`] = `
+"curl -X POST 'https://api.example.test/graphql' \\
+  -H 'Content-Type: application/json' \\
+  --data-raw '{"query":"{ me { id } }","variables":{"a":1}}' \\
+  -L"
+`;
+
+exports[`generateCode snapshots > curl — json 1`] = `
+"curl -X POST 'https://api.example.test/users' \\
+  -H 'Content-Type: application/json' \\
+  --data-raw '{"name":"Ada O'\\''Brien"}' \\
+  -k"
+`;
+
+exports[`generateCode snapshots > curl — multipart 1`] = `
+"curl -X PUT 'https://api.example.test/upload?api_key=k' \\
+  -H 'X-A: 1' \\
+  -H 'X-A: 2' \\
+  -F 'title=Hi' \\
+  -F 'file=@/tmp/a.png' \\
+  -L"
+`;
+
+exports[`generateCode snapshots > curl — text 1`] = `
+"curl -X PATCH 'http://api.example.test/notes' \\
+  -H 'Content-Type: text/csv' \\
+  --data-raw 'line 1
+line 2' \\
+  -L"
+`;
+
+exports[`generateCode snapshots > fetch — form 1`] = `
+"const body = new URLSearchParams([
+  ["user", "ada"],
+  ["pass", "a b&c"],
+]);
+
+const response = await fetch("https://api.example.test/login", {
+  method: "POST",
+  headers: {
+    "Authorization": "Basic dTpw",
+    "Content-Type": "application/x-www-form-urlencoded",
+  },
+  body: body,
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > fetch — get 1`] = `
+"const response = await fetch("https://api.example.test/users?limit=10", {
+  method: "GET",
+  headers: {
+    "Accept": "application/json",
+    "Authorization": "Bearer s3cret-token",
+  },
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > fetch — graphql 1`] = `
+"const response = await fetch("https://api.example.test/graphql", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: "{\\"query\\":\\"{ me { id } }\\",\\"variables\\":{\\"a\\":1}}",
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > fetch — json 1`] = `
+"// TLS verification is off for this request; fetch has no per-request switch for it.
+const response = await fetch("https://api.example.test/users", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: "{\\"name\\":\\"Ada O'Brien\\"}",
+  redirect: "manual",
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > fetch — multipart 1`] = `
+"import { openAsBlob } from "node:fs";
+
+const body = new FormData();
+body.append("title", "Hi");
+body.append("file", await openAsBlob("/tmp/a.png"), "a.png");
+
+const response = await fetch("https://api.example.test/upload?api_key=k", {
+  method: "PUT",
+  headers: {
+    "X-A": "1, 2",
+  },
+  body: body,
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > fetch — text 1`] = `
+"const response = await fetch("http://api.example.test/notes", {
+  method: "PATCH",
+  headers: {
+    "Content-Type": "text/csv",
+  },
+  body: "line 1\\nline 2",
+});
+
+console.log(response.status, await response.text());"
+`;
+
+exports[`generateCode snapshots > python — form 1`] = `
+"import requests
+
+url = "https://api.example.test/login"
+headers = {
+    "Authorization": "Basic dTpw",
+    "Content-Type": "application/x-www-form-urlencoded",
+}
+payload = [
+    ("user", "ada"),
+    ("pass", "a b&c"),
+]
+
+response = requests.request("POST", url, headers=headers, data=payload, timeout=30)
+
+print(response.status_code, response.text)"
+`;
+
+exports[`generateCode snapshots > python — get 1`] = `
+"import requests
+
+url = "https://api.example.test/users?limit=10"
+headers = {
+    "Accept": "application/json",
+    "Authorization": "Bearer s3cret-token",
+}
+
+response = requests.request("GET", url, headers=headers, timeout=30)
+
+print(response.status_code, response.text)"
+`;
+
+exports[`generateCode snapshots > python — graphql 1`] = `
+"import requests
+
+url = "https://api.example.test/graphql"
+headers = {
+    "Content-Type": "application/json",
+}
+payload = "{\\"query\\":\\"{ me { id } }\\",\\"variables\\":{\\"a\\":1}}"
+
+response = requests.request("POST", url, headers=headers, data=payload.encode(), timeout=30)
+
+print(response.status_code, response.text)"
+`;
+
+exports[`generateCode snapshots > python — json 1`] = `
+"import requests
+
+url = "https://api.example.test/users"
+headers = {
+    "Content-Type": "application/json",
+}
+payload = "{\\"name\\":\\"Ada O'Brien\\"}"
+
+response = requests.request("POST", url, headers=headers, data=payload.encode(), allow_redirects=False, verify=False, timeout=5)
+
+print(response.status_code, response.text)"
+`;
+
+exports[`generateCode snapshots > python — multipart 1`] = `
+"import requests
+
+url = "https://api.example.test/upload?api_key=k"
+headers = {
+    "X-A": "1, 2",
+}
+data = [
+    ("title", "Hi"),
+]
+files = [
+    ("file", open("/tmp/a.png", "rb")),
+]
+
+response = requests.request("PUT", url, headers=headers, data=data, files=files, timeout=30)
+
+print(response.status_code, response.text)"
+`;
+
+exports[`generateCode snapshots > python — text 1`] = `
+"import requests
+
+url = "http://api.example.test/notes"
+headers = {
+    "Content-Type": "text/csv",
+}
+payload = "line 1\\nline 2"
+
+response = requests.request("PATCH", url, headers=headers, data=payload.encode(), timeout=30)
+
+print(response.status_code, response.text)"
+`;

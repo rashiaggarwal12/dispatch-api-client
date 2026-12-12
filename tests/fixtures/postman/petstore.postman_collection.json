@@ -1,0 +1,151 @@
+{
+  "info": {
+    "_postman_id": "8f9e3c1a-1111-4222-8333-444455556666",
+    "name": "Petstore",
+    "description": "Sample API for import tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://petstore.example.test/v2" },
+    { "key": "unused", "value": "x", "disabled": true }
+  ],
+  "event": [{ "listen": "prerequest", "script": { "exec": ["console.log('hi')"] } }],
+  "item": [
+    {
+      "name": "Pets",
+      "description": "Pet endpoints",
+      "item": [
+        {
+          "name": "List pets",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Debug", "value": "1", "disabled": true }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pets?limit=10&status=available",
+              "host": ["{{baseUrl}}"],
+              "path": ["pets"],
+              "query": [
+                { "key": "limit", "value": "10" },
+                { "key": "status", "value": "available" },
+                { "key": "sort", "value": "name", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create pet",
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('ok')"] } }],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Rex\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/pets"
+          }
+        },
+        {
+          "name": "Upload photo",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "caption", "value": "cute", "type": "text" },
+                { "key": "file", "type": "file", "src": "/tmp/rex.png" }
+              ]
+            },
+            "url": "{{baseUrl}}/pets/1/photo"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "auth": { "type": "noauth" },
+      "item": [
+        {
+          "name": "Login",
+          "protocolProfileBehavior": { "followRedirects": false, "strictSSL": false },
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                { "key": "username", "value": "admin", "type": "string" },
+                { "key": "password", "value": "{{password}}", "type": "string" }
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "scope", "value": "read write", "disabled": true }
+              ]
+            },
+            "url": "{{baseUrl}}/login"
+          }
+        },
+        {
+          "name": "Key auth",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "api_key" },
+                { "key": "value", "value": "{{apiKey}}" },
+                { "key": "in", "value": "query" }
+              ]
+            },
+            "url": "{{baseUrl}}/store/inventory"
+          }
+        },
+        {
+          "name": "OAuth thing",
+          "request": {
+            "method": "GET",
+            "auth": { "type": "oauth2", "oauth2": [] },
+            "url": "{{baseUrl}}/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GraphQL search",
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "graphql",
+          "graphql": { "query": "query { pets { id } }", "variables": "{\"n\": 1}" }
+        },
+        "url": "{{baseUrl}}/graphql"
+      }
+    },
+    {
+      "name": "Plain text",
+      "request": {
+        "method": "PUT",
+        "body": { "mode": "raw", "raw": "hello" },
+        "url": "{{baseUrl}}/echo"
+      }
+    },
+    {
+      "name": "Binary upload",
+      "request": {
+        "method": "PATCH",
+        "body": { "mode": "file", "file": { "src": "/tmp/a.bin" } },
+        "url": "{{baseUrl}}/file"
+      }
+    }
+  ]
+}

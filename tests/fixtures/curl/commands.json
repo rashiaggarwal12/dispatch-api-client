@@ -1,0 +1,371 @@
+[
+  {
+    "name": "simple GET",
+    "command": "curl https://api.example.test/users",
+    "expect": {
+      "method": "GET",
+      "url": "https://api.example.test/users",
+      "body": {
+        "type": "none"
+      }
+    }
+  },
+  {
+    "name": "explicit method",
+    "command": "curl -X DELETE https://api.example.test/users/1",
+    "expect": {
+      "method": "DELETE"
+    }
+  },
+  {
+    "name": "glued method",
+    "command": "curl -XPUT 'https://api.example.test/a'",
+    "expect": {
+      "method": "PUT",
+      "url": "https://api.example.test/a"
+    }
+  },
+  {
+    "name": "long request flag with =",
+    "command": "curl --request=PATCH --url=https://api.example.test/a",
+    "expect": {
+      "method": "PATCH",
+      "url": "https://api.example.test/a"
+    }
+  },
+  {
+    "name": "headers single and double quoted",
+    "command": "curl -H 'Accept: application/json' -H \"X-Trace: a b\" https://x.test",
+    "expect": {
+      "headers": [
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "X-Trace",
+          "a b"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "query string becomes params",
+    "command": "curl 'https://x.test/search?q=a%20b&page=2'",
+    "expect": {
+      "params": [
+        [
+          "q",
+          "a%20b"
+        ],
+        [
+          "page",
+          "2"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "json data infers POST and json body",
+    "command": "curl https://x.test/u -d '{\"name\":\"Ada\"}'",
+    "expect": {
+      "method": "POST",
+      "body": {
+        "type": "json",
+        "text": "{\"name\":\"Ada\"}"
+      }
+    }
+  },
+  {
+    "name": "json content type header is folded into the body type",
+    "command": "curl -X POST https://x.test -H 'Content-Type: application/json' --data-raw '{\"a\":1}'",
+    "expect": {
+      "headers": [],
+      "body": {
+        "type": "json",
+        "text": "{\"a\":1}"
+      }
+    }
+  },
+  {
+    "name": "form data pairs",
+    "command": "curl https://x.test/login -d 'user=ada' -d 'pass=s%20e+cret'",
+    "expect": {
+      "method": "POST",
+      "body": {
+        "type": "form-urlencoded",
+        "fields": [
+          [
+            "user",
+            "ada"
+          ],
+          [
+            "pass",
+            "s e cret"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "data-urlencode",
+    "command": "curl https://x.test --data-urlencode 'msg=hello world&more'",
+    "expect": {
+      "body": {
+        "type": "form-urlencoded",
+        "fields": [
+          [
+            "msg",
+            "hello world&more"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "non form text data",
+    "command": "curl https://x.test --data-binary 'just some text'",
+    "expect": {
+      "body": {
+        "type": "text",
+        "text": "just some text",
+        "contentType": "application/x-www-form-urlencoded"
+      }
+    }
+  },
+  {
+    "name": "text data with explicit content type",
+    "command": "curl https://x.test -H 'Content-Type: text/csv' -d 'a,b'",
+    "expect": {
+      "headers": [
+        [
+          "Content-Type",
+          "text/csv"
+        ]
+      ],
+      "body": {
+        "type": "text",
+        "text": "a,b"
+      }
+    }
+  },
+  {
+    "name": "basic auth",
+    "command": "curl -u admin:s3cret https://x.test",
+    "expect": {
+      "auth": {
+        "type": "basic",
+        "username": "admin",
+        "password": "s3cret"
+      }
+    }
+  },
+  {
+    "name": "basic auth without password",
+    "command": "curl --user admin https://x.test",
+    "expect": {
+      "auth": {
+        "type": "basic",
+        "username": "admin",
+        "password": ""
+      }
+    }
+  },
+  {
+    "name": "multipart text and file",
+    "command": "curl -F 'title=Hello' -F 'file=@/tmp/photo.png' https://x.test/up",
+    "expect": {
+      "method": "POST",
+      "body": {
+        "type": "multipart",
+        "fields": [
+          [
+            "title",
+            "Hello",
+            "text"
+          ],
+          [
+            "file",
+            "photo.png",
+            "file",
+            "/tmp/photo.png"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "multipart drops manual boundary header",
+    "command": "curl -H 'Content-Type: multipart/form-data; boundary=x' -F a=1 https://x.test",
+    "expect": {
+      "headers": [],
+      "body": {
+        "type": "multipart",
+        "fields": [
+          [
+            "a",
+            "1",
+            "text"
+          ]
+        ]
+      }
+    }
+  },
+  {
+    "name": "insecure",
+    "command": "curl -k https://self-signed.test",
+    "expect": {
+      "settings": {
+        "verifyTls": false
+      }
+    }
+  },
+  {
+    "name": "location and max redirs",
+    "command": "curl -L --max-redirs 3 https://x.test",
+    "expect": {
+      "settings": {
+        "followRedirects": true,
+        "maxRedirects": 3
+      }
+    }
+  },
+  {
+    "name": "max time",
+    "command": "curl -m 2.5 https://x.test",
+    "expect": {
+      "settings": {
+        "timeoutMs": 2500
+      }
+    }
+  },
+  {
+    "name": "compressed is accepted silently",
+    "command": "curl --compressed https://x.test",
+    "expect": {
+      "warnings": []
+    }
+  },
+  {
+    "name": "line continuations",
+    "command": "curl https://x.test/a \\\n  -H 'A: 1' \\\n  -H 'B: 2'",
+    "expect": {
+      "headers": [
+        [
+          "A",
+          "1"
+        ],
+        [
+          "B",
+          "2"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "windows caret continuations",
+    "command": "curl https://x.test/a ^\n  -H \"A: 1\"",
+    "expect": {
+      "headers": [
+        [
+          "A",
+          "1"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "get mode moves data to query",
+    "command": "curl -G https://x.test/s -d q=dogs -d n=5",
+    "expect": {
+      "method": "GET",
+      "url": "https://x.test/s?q=dogs&n=5",
+      "body": {
+        "type": "none"
+      }
+    }
+  },
+  {
+    "name": "head",
+    "command": "curl -I https://x.test",
+    "expect": {
+      "method": "HEAD"
+    }
+  },
+  {
+    "name": "user agent cookie referer",
+    "command": "curl -A 'bot/1' -b 'sid=1' -e https://ref.test https://x.test",
+    "expect": {
+      "headers": [
+        [
+          "User-Agent",
+          "bot/1"
+        ],
+        [
+          "Cookie",
+          "sid=1"
+        ],
+        [
+          "Referer",
+          "https://ref.test"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "ansi c quoting",
+    "command": "curl https://x.test -d $'line1\\nline2'",
+    "expect": {
+      "body": {
+        "type": "text",
+        "text": "line1\nline2"
+      }
+    }
+  },
+  {
+    "name": "escaped double quotes",
+    "command": "curl https://x.test -H \"X-Q: say \\\"hi\\\"\"",
+    "expect": {
+      "headers": [
+        [
+          "X-Q",
+          "say \"hi\""
+        ]
+      ]
+    }
+  },
+  {
+    "name": "unknown options warn",
+    "command": "curl --proxy http://p:1 --foo https://x.test",
+    "expect": {
+      "warnings": [
+        "Skipped unsupported option --proxy",
+        "Skipped unsupported option --foo"
+      ]
+    }
+  },
+  {
+    "name": "silent switches ignored",
+    "command": "curl -s -S -v https://x.test",
+    "expect": {
+      "warnings": []
+    }
+  },
+  {
+    "name": "curl.exe on windows",
+    "command": "curl.exe https://x.test",
+    "expect": {
+      "url": "https://x.test"
+    }
+  },
+  {
+    "name": "data from file warns",
+    "command": "curl https://x.test -d @body.json",
+    "expect": {
+      "method": "GET",
+      "warnings": [
+        "Data read from a file (@body.json) can't be imported; add the body by hand."
+      ]
+    }
+  }
+]

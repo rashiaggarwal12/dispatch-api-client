@@ -1,0 +1,22 @@
+{
+  "info": {
+    "name": "Minimal",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    { "name": "Ping", "request": "https://example.test/ping" },
+    {
+      "name": "Built URL",
+      "request": {
+        "method": "delete",
+        "url": {
+          "protocol": "https",
+          "host": ["api", "example", "test"],
+          "port": "8443",
+          "path": ["items", "42"],
+          "query": [{ "key": "force", "value": "true" }]
+        }
+      }
+    }
+  ]
+}
