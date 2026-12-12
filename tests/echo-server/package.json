@@ -11,9 +11,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "fastify": "^4",
+    "fastify": "^5.12.9",
     "graphql": "^16",
-    "mercurius": "^14",
+    "mercurius": "^16.14.2",
     "selfsigned": "^2"
   },
   "devDependencies": {

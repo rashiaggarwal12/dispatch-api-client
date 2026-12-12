@@ -118,6 +118,17 @@ describe("health, auth and errors", () => {
         "/api/v1/sync/pull",
       ]),
     );
+    // Zod schemas come through as JSON Schema, not empty objects.
+    const create = doc.paths["/api/v1/workspaces"].post;
+    expect(create.requestBody.content["application/json"].schema).toMatchObject({
+      type: "object",
+      properties: { name: { type: "string", minLength: 1, maxLength: 100 } },
+      required: ["name"],
+    });
+    const pull = doc.paths["/api/v1/sync/pull"].get;
+    expect(pull.parameters.map((p: { name: string }) => p.name)).toEqual(
+      expect.arrayContaining(["workspaceId", "since"]),
+    );
     const page = await app.inject({ method: "GET", url: "/docs/" });
     expect(page.statusCode).toBe(200);
     expect(page.headers["content-type"]).toMatch(/html/);

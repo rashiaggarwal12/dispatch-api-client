@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newId } from "@dispatch/shared";
-import type { Encryptor } from "../src/main/secrets";
+import { encryptsSecurely, type Encryptor } from "../src/main/secrets";
 import { openLocalStore } from "../src/main/store";
 
 /** A stand-in for safeStorage: reversible, but the stored bytes never equal the plain text. */
@@ -50,6 +50,30 @@ describe("SecretStore", () => {
     store.db.close();
     const reopened = await openLocalStore(file);
     expect(reopened.secrets.get("token")).toBeUndefined();
+  });
+
+  it("treats Linux's basic_text fallback (a built-in password) as no encryption", async () => {
+    const store = await openLocalStore(null, {
+      ...fakeEncryptor,
+      getSelectedStorageBackend: () => "basic_text",
+    });
+    expect(store.secrets.persistent).toBe(false);
+    store.secrets.set("token", "s3cret-value");
+    expect(store.kv.keys("secret:")).toEqual([]);
+  });
+
+  it("uses a real keyring backend, and platforms without the backend check", () => {
+    const keyring = { ...fakeEncryptor, getSelectedStorageBackend: () => "gnome_libsecret" };
+    expect(encryptsSecurely(keyring)).toBe(true);
+    const throws = {
+      ...fakeEncryptor,
+      getSelectedStorageBackend: (): string => {
+        throw new Error("not supported on this platform");
+      },
+    };
+    expect(encryptsSecurely(throws)).toBe(true);
+    expect(encryptsSecurely(fakeEncryptor)).toBe(true);
+    expect(encryptsSecurely({ ...fakeEncryptor, isEncryptionAvailable: () => false })).toBe(false);
   });
 
   it("deletes by prefix, keeping the listed keys", async () => {

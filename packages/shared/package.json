@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "jsonpath-plus": "^11",
-    "zod": "^3"
+    "zod": "^4.6.7"
   }
 }

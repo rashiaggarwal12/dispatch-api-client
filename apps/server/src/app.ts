@@ -54,6 +54,16 @@ export function toErrorBody(err: unknown): { status: number; body: ErrorBody } {
     };
   }
   const fe = err as Partial<FastifyError>;
+  // Route schemas (zod, through fastify-type-provider-zod) fail as FST_ERR_VALIDATION.
+  const issue = fe.code === "FST_ERR_VALIDATION" ? fe.validation?.[0] : undefined;
+  if (issue) {
+    const field = issue.instancePath.split("/").filter(Boolean).join(".") || undefined;
+    const message = `${field ? `${field}: ` : ""}${issue.message ?? "Invalid input."}`;
+    return {
+      status: 400,
+      body: new AppError("VALIDATION_ERROR", message, field).toBody(),
+    };
+  }
   if (fe.code === "FST_ERR_CTP_BODY_TOO_LARGE") {
     return {
       status: 400,
@@ -112,8 +122,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.setErrorHandler((err, req, reply) => {
     const { status, body } = toErrorBody(err);
-    if (status >= 500)
-      req.log.error({ err: { name: err.name, message: err.message } }, "request failed");
+    if (status >= 500) {
+      const { name, message } =
+        err instanceof Error ? err : { name: "Error", message: String(err) };
+      req.log.error({ err: { name, message } }, "request failed");
+    }
     void reply.status(status).send(body);
   });
   app.setNotFoundHandler((_req, reply) => {

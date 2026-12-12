@@ -96,7 +96,7 @@ const PmItemSchema: z.ZodType<PmItem> = z.lazy(() =>
       auth: PmAuth.nullable().optional(),
       event: z.array(z.unknown()).optional(),
       description: z.unknown().optional(),
-      protocolProfileBehavior: z.record(z.unknown()).optional(),
+      protocolProfileBehavior: z.record(z.string(), z.unknown()).optional(),
     })
     .passthrough(),
 );

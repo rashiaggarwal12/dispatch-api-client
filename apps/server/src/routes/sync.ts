@@ -16,7 +16,7 @@ const RowSchema = z.object({
   deleted: z.boolean(),
   updatedAt: z.string(),
   updatedBy: z.string().nullable(),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
 });
 
 export const syncRoutes: FastifyPluginAsyncZod<{ repo: Repository }> = async (app, { repo }) => {

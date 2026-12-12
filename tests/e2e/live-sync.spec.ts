@@ -16,6 +16,9 @@ type Sql = (<T>(strings: TemplateStringsArray, ...values: unknown[]) => Promise<
  * Skipped unless these are set (see docs/PENDING_VERIFICATION.md):
  *   DISPATCH_LIVE_API_URL, DISPATCH_LIVE_A_EMAIL, DISPATCH_LIVE_A_PASSWORD,
  *   DISPATCH_LIVE_B_EMAIL, DISPATCH_LIVE_B_PASSWORD, and DATABASE_URL (to inspect the database).
+ * DISPATCH_LIVE_MAX_LATENCY_MS (default 4000) is how long an edit may take to reach the other
+ * instance. Raise it when the API runs far from the database, e.g. locally against a distant
+ * Supabase region.
  */
 const env = process.env;
 const live =
@@ -23,6 +26,16 @@ const live =
   !!env["DISPATCH_LIVE_A_EMAIL"] &&
   !!env["DISPATCH_LIVE_B_EMAIL"] &&
   !!env["DATABASE_URL"];
+
+function maxLatencyMs(): number {
+  const raw = env["DISPATCH_LIVE_MAX_LATENCY_MS"];
+  if (raw === undefined || raw === "") return 4_000;
+  const ms = Number(raw);
+  if (!Number.isFinite(ms) || ms <= 0) {
+    throw new Error(`DISPATCH_LIVE_MAX_LATENCY_MS must be a positive number of ms, got "${raw}".`);
+  }
+  return ms;
+}
 
 test.describe("live sync between two instances", () => {
   test.skip(!live, "needs DISPATCH_LIVE_* credentials and a running API");
@@ -101,7 +114,11 @@ test.describe("live sync between two instances", () => {
         latencies.push(Date.now() - started);
       }
       console.log(`edits reached the other instance in ${latencies.join(", ")} ms`);
-      expect(latencies.at(-1)).toBeLessThan(4_000);
+      const limit = maxLatencyMs();
+      expect(
+        latencies.at(-1),
+        `the last edit took longer than ${limit} ms (set DISPATCH_LIVE_MAX_LATENCY_MS to change)`,
+      ).toBeLessThan(limit);
 
       // Both rename the same collection: one keeps its name, the other's becomes a copy.
       await renameCollection(a.page, "Shared API v3", "Renamed by A");

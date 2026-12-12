@@ -77,7 +77,7 @@ flowchart LR
 - Secret variables and the auth session are encrypted with Electron `safeStorage`. Secret values are masked in history, logs and code snippets, and never synced.
 - The desktop build contains only public values (Supabase URL, anon key and API URL). The database URL and password are only ever in the server's environment, and the `service_role` key isn't used anywhere.
 - The API verifies tokens against the project's JWKS, rate-limits per user, limits body sizes and GraphQL depth, turns introspection off in production, and redacts tokens and invite links in its logs. Row-level security is on for every table.
-- `pnpm audit --prod` currently reports high-severity advisories in Fastify 4, Mercurius 14 and zod 3 (see `docs/PENDING_VERIFICATION.md`).
+- `pnpm audit --prod` reports no known vulnerabilities in production dependencies (Fastify 5, Mercurius 16, zod 4).
 
 ## Requirements
 
@@ -142,7 +142,7 @@ Pick a region close to your Supabase project: every push and pull makes a few ro
 - `pnpm package` builds an installer for the current OS into `apps/desktop/release/` (NSIS on Windows, DMG and zip on macOS, AppImage on Linux). Local builds don't check for updates.
 - Pushing a tag such as `v0.2.0` (matching `apps/desktop/package.json`) runs `.github/workflows/release.yml`. It builds all three on GitHub's runners and publishes them, with the `latest*.yml` files electron-updater reads, as a GitHub Release. Installed apps check that feed 10 s after starting and every 6 hours. Set the repository variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_API_BASE_URL` for builds that can sign in.
 - Builds are **unsigned** unless you add `CSC_LINK` and `CSC_KEY_PASSWORD` secrets, so Windows SmartScreen and macOS Gatekeeper warn when you first open them. On macOS, right-click the app and choose Open, and note that auto-update on macOS needs a signed build.
-- `.github/workflows/ci.yml` runs lint, typecheck, unit tests and the build on every push and pull request, and the Playwright tests on Windows and Ubuntu.
+- `.github/workflows/ci.yml` runs lint, typecheck, unit tests and the build on every push and pull request, and the Playwright tests on Windows and Ubuntu, plus macOS on pushes to `main`.
 
 ## Scripts
 
@@ -162,7 +162,7 @@ Pick a region close to your Supabase project: every push and pull makes a few ro
 
 - **Unit and integration** (`pnpm test`): the shared logic (variables, cURL, Postman, codegen, assertions), the JSON viewer, the HTTP engine against a real local echo server, IPC validation, the sync engine against the real server code with an in-memory repository, and the API's routes. The Postgres repository and RLS policies run against Supabase when `SUPABASE_TEST_DB_URL` is set.
 - **End to end** (`pnpm test:e2e`): Playwright drives the built Electron app through the main flows, keyboard use, settings, and axe-core WCAG 2.1 AA checks in both themes. It also measures startup (under 2 s), the app's own overhead per request (under 15 ms) and a 2,000-item sidebar; those are skipped on CI runners.
-- **Against real services** (skipped unless configured): `tests/e2e/live-sync.spec.ts` runs two app instances as two Supabase users, and `tests/e2e/installed.spec.ts` checks an installed build (`DISPATCH_APP_EXE`), including a `dispatch://` link opened by Windows.
+- **Against real services** (skipped unless configured): `tests/e2e/live-sync.spec.ts` runs two app instances as two Supabase users (`DISPATCH_LIVE_MAX_LATENCY_MS` sets how long an edit may take to arrive, 4 s by default), and `tests/e2e/installed.spec.ts` checks an installed build (`DISPATCH_APP_EXE`), including a `dispatch://` link opened by Windows.
 
 ## Layout
 

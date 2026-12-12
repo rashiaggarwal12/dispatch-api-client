@@ -5,7 +5,27 @@ export type Encryptor = {
   isEncryptionAvailable: () => boolean;
   encryptString: (plain: string) => Buffer;
   decryptString: (encrypted: Buffer) => string;
+  /**
+   * Linux only: the keyring backend in use. "basic_text" means no keyring was found and
+   * Electron would encrypt with a fixed, built-in password.
+   */
+  getSelectedStorageBackend?: () => string;
 };
+
+/**
+ * Whether values can be stored encrypted with a key only this OS user has. Linux's
+ * "basic_text" fallback uses a hard-coded password, so it counts as no encryption.
+ */
+export function encryptsSecurely(encryptor: Encryptor): boolean {
+  if (!encryptor.isEncryptionAvailable()) return false;
+  let backend: string | undefined;
+  try {
+    backend = encryptor.getSelectedStorageBackend?.();
+  } catch {
+    backend = undefined; // not available on this platform
+  }
+  return backend !== "basic_text";
+}
 
 export const SECRET_PREFIX = "secret:";
 
@@ -22,7 +42,7 @@ export class SecretStore {
     private readonly kv: KvRepo,
     private readonly encryptor: Encryptor,
   ) {
-    this.persistent = encryptor.isEncryptionAvailable();
+    this.persistent = encryptsSecurely(encryptor);
   }
 
   get(key: string): string | undefined {
