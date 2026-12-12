@@ -22,7 +22,15 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
     expect(globals.Buffer).toBe("undefined");
     expect(globals.api).toBe("object");
     expect(globals.ipcRenderer).toBe("undefined");
-    expect(globals.apiKeys).toEqual(["app", "http", "on"]);
+    expect(globals.apiKeys).toEqual([
+      "app",
+      "dialog",
+      "history",
+      "http",
+      "items",
+      "on",
+      "settings",
+    ]);
 
     const prefs = await app.evaluate(({ BrowserWindow }) => {
       const wc = BrowserWindow.getAllWindows()[0]!.webContents;

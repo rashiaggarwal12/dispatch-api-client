@@ -190,6 +190,8 @@ export type ExecutionResult = {
 export const SendRequestInputSchema = z.object({
   executionId: z.string().uuid(),
   request: RequestDefSchema,
+  /** The saved request this came from, so `inherit` auth can use its folders and collection. */
+  itemId: z.string().uuid().nullable().optional(),
 });
 export type SendRequestInput = z.infer<typeof SendRequestInputSchema>;
 

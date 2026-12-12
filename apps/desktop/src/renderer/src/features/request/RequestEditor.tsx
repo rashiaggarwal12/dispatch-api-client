@@ -1,0 +1,59 @@
+import { useState } from "react";
+import type { Tab } from "../../../../common/schemas";
+import { KeyValueTable } from "../../components/KeyValueTable";
+import { SubTabs } from "../../components/SubTabs";
+import { useTabsStore } from "../../store/useTabsStore";
+import { AuthEditor } from "./AuthEditor";
+import { BodyEditor } from "./BodyEditor";
+import { SettingsEditor } from "./SettingsEditor";
+import styles from "./RequestEditor.module.css";
+
+type Section = "params" | "headers" | "body" | "auth" | "settings";
+
+export function RequestEditor({ tab }: { tab: Tab }): JSX.Element {
+  const [section, setSection] = useState<Section>("params");
+  const { updateDraft, setParams } = useTabsStore.getState();
+  const d = tab.draft;
+  const count = (rows: { enabled: boolean; key: string }[]): number =>
+    rows.filter((r) => r.enabled && r.key !== "").length;
+
+  return (
+    <div className={styles.editor}>
+      <SubTabs<Section>
+        label="Request sections"
+        value={section}
+        onChange={setSection}
+        tabs={[
+          { id: "params", label: "Params", badge: count(d.params) },
+          { id: "headers", label: "Headers", badge: count(d.headers) },
+          { id: "body", label: "Body", ...(d.body.type !== "none" ? { badge: "•" } : {}) },
+          { id: "auth", label: "Auth", ...(d.auth.type !== "none" ? { badge: "•" } : {}) },
+          { id: "settings", label: "Settings" },
+        ]}
+      />
+      <div className={styles.panel} role="tabpanel">
+        {section === "params" && (
+          <KeyValueTable
+            label="Query params"
+            rows={d.params}
+            onChange={(rows) => setParams(tab.id, rows)}
+          />
+        )}
+        {section === "headers" && (
+          <KeyValueTable
+            label="Headers"
+            rows={d.headers}
+            onChange={(rows) =>
+              updateDraft(tab.id, (draft) => {
+                draft.headers = rows;
+              })
+            }
+          />
+        )}
+        {section === "body" && <BodyEditor tab={tab} />}
+        {section === "auth" && <AuthEditor tab={tab} />}
+        {section === "settings" && <SettingsEditor tab={tab} />}
+      </div>
+    </div>
+  );
+}

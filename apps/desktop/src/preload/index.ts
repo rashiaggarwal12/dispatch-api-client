@@ -10,6 +10,26 @@ const api: DispatchApi = {
     send: (input) => ipcRenderer.invoke(IPC.httpSend, input),
     cancel: (executionId) => ipcRenderer.invoke(IPC.httpCancel, { executionId }),
   },
+  items: {
+    list: () => ipcRenderer.invoke(IPC.itemsList),
+    get: (id) => ipcRenderer.invoke(IPC.itemsGet, { id }),
+    save: (item) => ipcRenderer.invoke(IPC.itemsSave, item),
+    createCollection: (name) => ipcRenderer.invoke(IPC.itemsCreateCollection, { name }),
+  },
+  history: {
+    list: (input) => ipcRenderer.invoke(IPC.historyList, input),
+    get: (id) => ipcRenderer.invoke(IPC.historyGet, { id }),
+    clear: () => ipcRenderer.invoke(IPC.historyClear),
+  },
+  settings: {
+    getSession: () => ipcRenderer.invoke(IPC.settingsGetSession),
+    saveSession: (session) => ipcRenderer.invoke(IPC.settingsSaveSession, session),
+  },
+  dialog: {
+    pickFile: () => ipcRenderer.invoke(IPC.dialogPickFile),
+    saveBody: (suggestedName, bodyBase64) =>
+      ipcRenderer.invoke(IPC.dialogSaveBody, { suggestedName, bodyBase64 }),
+  },
   on: (event, cb) => {
     if (!isEventName(event)) throw new Error(`Unknown event: ${String(event)}`);
     // Never hand the IpcRendererEvent (which carries `sender`) to the renderer.

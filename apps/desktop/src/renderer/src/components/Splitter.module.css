@@ -1,0 +1,21 @@
+.splitter {
+  flex: none;
+  background: var(--border);
+  touch-action: none;
+}
+
+.splitter:hover,
+.splitter:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.vertical {
+  width: 4px;
+  cursor: col-resize;
+}
+
+.horizontal {
+  height: 4px;
+  cursor: row-resize;
+}

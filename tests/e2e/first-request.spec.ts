@@ -9,9 +9,10 @@ test("sends a request to the echo server and shows the response", async () => {
     await page.getByLabel("Request URL").fill(`${echo.httpUrl}/echo?hello=world`);
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByTestId("response-status")).toHaveText("200 OK");
-    await expect(page.getByTestId("response-body")).toContainText('"hello":"world"');
+    // JSON responses show in the <json-viewer> tree (Playwright selectors pierce its shadow root).
+    await expect(page.getByTestId("json-viewer").locator(".tree")).toContainText('"world"');
     await expect(page.getByTestId("status-line")).toContainText(/\d+ ms/);
-    await expect(page.getByRole("contentinfo")).toHaveText("v0.1.0");
+    await expect(page.getByRole("contentinfo")).toContainText("v0.1.0");
     await page.screenshot({ path: "test-results/first-request.png" });
 
     await page.getByLabel("Request URL").fill("http://127.0.0.1:1/nothing");

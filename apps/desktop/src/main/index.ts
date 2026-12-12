@@ -1,10 +1,12 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createDialogs } from "./dialogs";
 import { HttpEngine } from "./http/engine";
 import { registerIpcHandlers } from "./ipc";
 import { createRegistrar } from "./ipc/validated";
 import { log } from "./log";
+import { openLocalStore } from "./store";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const devServerUrl = !app.isPackaged ? process.env["ELECTRON_RENDERER_URL"] : undefined;
@@ -22,6 +24,8 @@ function isAppUrl(url: string): boolean {
   }
   return url.split("#")[0]?.split("?")[0] === rendererFileUrl;
 }
+
+let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -43,6 +47,10 @@ function createWindow(): BrowserWindow {
   });
 
   win.once("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    if (mainWindow === win) mainWindow = null;
+  });
+  mainWindow = win;
 
   if (devServerUrl) void win.loadURL(devServerUrl);
   else void win.loadFile(rendererFile);
@@ -67,18 +75,31 @@ app.on("web-contents-created", (_event, contents) => {
 });
 
 const engine = new HttpEngine({ version: app.getVersion() });
-const handle = createRegistrar(ipcMain, { isTrustedSender: isAppUrl, logger: log });
-registerIpcHandlers(handle, {
-  engine,
-  appInfo: { version: app.getVersion(), platform: process.platform },
-});
 
-void app.whenReady().then(() => {
-  createWindow();
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+void app
+  .whenReady()
+  .then(async () => {
+    const store = await openLocalStore(join(app.getPath("userData"), "dispatch.db"));
+    const handle = createRegistrar(ipcMain, { isTrustedSender: isAppUrl, logger: log });
+    registerIpcHandlers(handle, {
+      engine,
+      store,
+      dialogs: createDialogs(() => mainWindow),
+      appInfo: { version: app.getVersion(), platform: process.platform },
+      logger: log,
+    });
+    app.on("will-quit", () => store.db.close());
+    createWindow();
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  })
+  .catch((err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    log.error("startup failed", message);
+    dialog.showErrorBox("Dispatch could not start", message);
+    app.quit();
   });
-});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

@@ -1,4 +1,4 @@
-import type { ExecutionErrorCode } from "@dispatch/shared";
+import { RequestBuildError, type ExecutionErrorCode } from "@dispatch/shared";
 
 export class EngineError extends Error {
   constructor(
@@ -39,6 +39,7 @@ const CERT_ERROR_CODES = new Set([
 /** Map a Node/network error to one of the engine's error codes with a friendly message. */
 export function toEngineError(err: unknown): EngineError {
   if (err instanceof EngineError) return err;
+  if (err instanceof RequestBuildError) return new EngineError("UNKNOWN", err.message);
   const e = err as { code?: unknown; name?: unknown; message?: unknown } | null;
   const code = typeof e?.code === "string" ? e.code : "";
   const name = typeof e?.name === "string" ? e.name : "";

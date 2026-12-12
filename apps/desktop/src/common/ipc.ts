@@ -3,6 +3,17 @@ export const IPC = {
   httpSend: "http:send",
   httpCancel: "http:cancel",
   appInfo: "app:info",
+  itemsList: "items:list",
+  itemsGet: "items:get",
+  itemsSave: "items:save",
+  itemsCreateCollection: "items:create-collection",
+  historyList: "history:list",
+  historyGet: "history:get",
+  historyClear: "history:clear",
+  settingsGetSession: "settings:get-session",
+  settingsSaveSession: "settings:save-session",
+  dialogPickFile: "dialog:pick-file",
+  dialogSaveBody: "dialog:save-body",
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];

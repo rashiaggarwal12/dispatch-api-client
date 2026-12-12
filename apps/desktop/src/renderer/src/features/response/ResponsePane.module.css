@@ -2,12 +2,13 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--border);
+  height: 100%;
 }
 
 .status {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 14px;
   align-items: center;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
@@ -17,6 +18,12 @@
 
 .muted {
   color: var(--text-muted);
+  font-size: 12px;
+}
+
+.warn {
+  color: var(--status-4xx);
+  font-size: 12px;
 }
 
 .s2xx {
@@ -45,13 +52,125 @@
   color: var(--danger);
 }
 
-.body {
+.view {
   flex: 1;
-  margin: 0;
-  padding: 12px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bodyWrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  min-height: 38px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.search {
+  width: 220px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tree {
+  height: 100%;
   overflow: auto;
+  padding: 4px 8px;
+}
+
+.image {
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  background-image: repeating-conic-gradient(#2a2e37 0% 25%, #23262e 0% 50%);
+  background-size: 16px 16px;
+}
+
+.image img {
+  max-width: 100%;
+}
+
+.scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px;
+}
+
+.headers {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.headers th,
+.headers td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  word-break: break-all;
+}
+
+.headers th {
+  width: 30%;
+  color: var(--syntax-key);
+  font-weight: 500;
+}
+
+.requestLine {
   font-family: var(--font-mono);
   font-size: 13px;
+  word-break: break-all;
+}
+
+.redirects {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.subhead {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pre {
+  margin: 0;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  font-family: var(--font-mono);
+  font-size: 12px;
   white-space: pre-wrap;
   word-break: break-all;
 }

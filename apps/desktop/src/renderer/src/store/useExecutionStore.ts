@@ -1,69 +1,87 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
-import {
-  newId,
-  newRequestDef,
-  type ExecutionResult,
-  type HttpMethod,
-  type RequestDef,
-} from "@dispatch/shared";
+import { newId, type ExecutionResult } from "@dispatch/shared";
+import { useHistoryStore } from "./useHistoryStore";
+import { useTabsStore } from "./useTabsStore";
 
-type ExecutionState = {
-  request: RequestDef;
+type TabExecution = {
   runningId: string | null;
   result: ExecutionResult | null;
   /** Failure of the IPC call itself (not of the HTTP request). */
   bridgeError: string | null;
-  setMethod: (method: HttpMethod) => void;
-  setUrl: (url: string) => void;
-  setBodyText: (text: string) => void;
-  send: () => Promise<void>;
-  cancel: () => Promise<void>;
+  /** The result came from history rather than a live send. */
+  fromHistory?: boolean;
 };
+
+type ExecutionState = {
+  byTab: Record<string, TabExecution>;
+  send: (tabId: string) => Promise<void>;
+  cancel: (tabId: string) => Promise<void>;
+  showResult: (tabId: string, result: ExecutionResult, fromHistory?: boolean) => void;
+  forget: (tabId: string) => void;
+};
+
+const EMPTY: TabExecution = { runningId: null, result: null, bridgeError: null };
 
 export const useExecutionStore = create<ExecutionState>()(
   immer((set, get) => ({
-    request: newRequestDef(),
-    runningId: null,
-    result: null,
-    bridgeError: null,
-    setMethod: (method) =>
-      set((s) => {
-        s.request.method = method;
-      }),
-    setUrl: (url) =>
-      set((s) => {
-        s.request.url = url;
-      }),
-    setBodyText: (text) =>
-      set((s) => {
-        s.request.body = text.trim() === "" ? { type: "none" } : { type: "json", text };
-      }),
-    send: async () => {
-      if (get().runningId) return;
+    byTab: {},
+
+    send: async (tabId) => {
+      const tab = useTabsStore.getState().tabs.find((t) => t.id === tabId);
+      if (!tab || get().byTab[tabId]?.runningId) return;
       const executionId = newId();
       set((s) => {
-        s.runningId = executionId;
-        s.bridgeError = null;
+        s.byTab[tabId] = {
+          ...(s.byTab[tabId] ?? EMPTY),
+          runningId: executionId,
+          bridgeError: null,
+        };
       });
       try {
-        const result = await window.api.http.send({ executionId, request: get().request });
+        const result = await window.api.http.send({
+          executionId,
+          request: tab.draft,
+          itemId: tab.itemId,
+        });
         set((s) => {
-          if (s.runningId === executionId) s.result = result;
+          const ex = s.byTab[tabId];
+          if (ex?.runningId === executionId) {
+            ex.result = result;
+            ex.fromHistory = false;
+          }
         });
       } catch (err) {
         set((s) => {
-          s.bridgeError = err instanceof Error ? err.message : String(err);
+          const ex = s.byTab[tabId];
+          if (ex) ex.bridgeError = err instanceof Error ? err.message : String(err);
         });
       } finally {
         set((s) => {
-          if (s.runningId === executionId) s.runningId = null;
+          const ex = s.byTab[tabId];
+          if (ex?.runningId === executionId) ex.runningId = null;
         });
+        void useHistoryStore.getState().load();
       }
     },
-    cancel: async () => {
-      const id = get().runningId;
+
+    cancel: async (tabId) => {
+      const id = get().byTab[tabId]?.runningId;
       if (id) await window.api.http.cancel(id);
     },
+
+    showResult: (tabId, result, fromHistory = false) =>
+      set((s) => {
+        s.byTab[tabId] = { ...EMPTY, result, fromHistory };
+      }),
+
+    forget: (tabId) =>
+      set((s) => {
+        s.byTab = Object.fromEntries(Object.entries(s.byTab).filter(([id]) => id !== tabId));
+      }),
   })),
 );
+
+export function useTabExecution(tabId: string | null | undefined): TabExecution {
+  return useExecutionStore((s) => (tabId ? s.byTab[tabId] : undefined) ?? EMPTY);
+}

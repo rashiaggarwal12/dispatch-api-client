@@ -2,7 +2,7 @@
 
 A fast, offline-first desktop API client built with Electron, React and TypeScript.
 
-> Work in progress. Phase 1 so far: monorepo foundation, the HTTP engine and a minimal request UI.
+> Work in progress. Done so far: the HTTP engine, a full request builder (params, headers, every body type, auth, settings), a response viewer (JSON tree, raw, headers, timing waterfall, image preview), tabs that survive restarts, and local history in SQLite.
 
 ## Requirements
 
@@ -32,10 +32,15 @@ pnpm dev:echo     # local echo server on http://127.0.0.1:4555 (HTTPS on 4556)
 ```
 apps/desktop          Electron app (main, preload, renderer)
 packages/shared       zod schemas and pure shared logic
+packages/json-viewer  framework-free <json-viewer> web component
 tests/echo-server     local HTTP/HTTPS/GraphQL server for engine and e2e tests
 tests/e2e             Playwright Electron tests
 docs/                 decisions and pending verification notes
 ```
+
+## Local data
+
+Everything is stored locally in `dispatch.db` inside the app's user data folder (on Windows `%APPDATA%\@dispatch\desktop`). The database is SQLite running in WASM (`sql.js`); it's saved after every change through a temp file and a rename, so a crash never leaves a half-written file. History keeps the last 500 sends, with credentials and sensitive headers masked.
 
 ## Security
 

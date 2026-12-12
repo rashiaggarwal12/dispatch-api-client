@@ -16,9 +16,13 @@ export function statusClass(status: number): "s2xx" | "s3xx" | "s4xx" | "s5xx" |
   return "sOther";
 }
 
-export function decodeBase64Text(b64: string): string {
+export function decodeBase64Bytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  return bytes;
+}
+
+export function decodeBase64Text(b64: string): string {
+  return new TextDecoder("utf-8", { fatal: false }).decode(decodeBase64Bytes(b64));
 }

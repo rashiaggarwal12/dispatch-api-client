@@ -8,9 +8,14 @@ import { fileURLToPath } from "node:url";
 const desktopDir = fileURLToPath(new URL("../../apps/desktop", import.meta.url));
 const requireFromDesktop = createRequire(join(desktopDir, "package.json"));
 
-export async function launchApp(): Promise<{ app: ElectronApplication; page: Page }> {
+export function newUserDataDir(): string {
+  return mkdtempSync(join(tmpdir(), "dispatch-e2e-"));
+}
+
+export async function launchApp(
+  userDataDir = newUserDataDir(),
+): Promise<{ app: ElectronApplication; page: Page }> {
   const executablePath = requireFromDesktop("electron") as unknown as string;
-  const userDataDir = mkdtempSync(join(tmpdir(), "dispatch-e2e-"));
   const env = { ...process.env } as Record<string, string>;
   delete env["ELECTRON_RENDERER_URL"];
   const app = await electron.launch({

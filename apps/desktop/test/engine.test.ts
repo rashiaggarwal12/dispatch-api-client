@@ -229,8 +229,8 @@ describe("HttpEngine", () => {
     );
   });
 
-  it("adds http:// when the scheme is missing", () => {
-    const p = prepareRequest(req({ url: "localhost:9/a" }), { version: "1" });
+  it("adds http:// when the scheme is missing", async () => {
+    const p = await prepareRequest(req({ url: "localhost:9/a" }), { version: "1" });
     expect(p.url.toString()).toBe("http://localhost:9/a");
   });
 

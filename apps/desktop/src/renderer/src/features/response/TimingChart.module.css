@@ -1,0 +1,71 @@
+.chart {
+  padding: 12px;
+  max-width: 760px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  width: 150px;
+  padding: 6px 8px 6px 0;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 14px;
+  background: var(--bg-input);
+  border-radius: 3px;
+}
+
+.bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 2px;
+}
+
+.redirect {
+  background: #8a8f9c;
+}
+.dns {
+  background: #4fb6c1;
+}
+.tcp {
+  background: #f0a04b;
+}
+.tls {
+  background: #b07cf0;
+}
+.ttfb {
+  background: #4fc17a;
+}
+.download {
+  background: #5b8cff;
+}
+
+.value {
+  width: 90px;
+  padding-left: 12px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.total th,
+.total .value {
+  padding-top: 10px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 12px;
+}

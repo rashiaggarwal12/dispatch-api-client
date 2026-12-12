@@ -1,12 +1,21 @@
+import { readFile } from "node:fs/promises";
 import http from "node:http";
 import https from "node:https";
+import { basename } from "node:path";
 import type { Socket } from "node:net";
 import { performance } from "node:perf_hooks";
 import zlib from "node:zlib";
 import type { Readable } from "node:stream";
 import {
+  authParts,
   buildRequestUrl,
+  encodeFormUrlencoded,
+  encodeQueryComponent,
+  graphqlPayload,
+  resolveAuth,
+  type Auth,
   type ExecutionResult,
+  type MultipartField,
   type RequestDef,
   type Timing,
 } from "@dispatch/shared";
@@ -20,6 +29,12 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 export type EngineOptions = {
   /** App version, used for the default `User-Agent: Dispatch/<version>`. */
   version: string;
+};
+
+/** Context that comes from outside the request itself. */
+export type ExecuteContext = {
+  /** Auth of the parent folders and collection, nearest first, used by `inherit`. */
+  parentAuths?: (Auth | undefined)[];
 };
 
 type PreparedRequest = {
@@ -58,30 +73,83 @@ function parseUrl(raw: string): URL {
   return url;
 }
 
-function buildBody(def: RequestDef, headers: [string, string][]): Buffer | null {
+async function multipartBody(
+  fields: MultipartField[],
+): Promise<{ body: Buffer; contentType: string }> {
+  const form = new FormData();
+  for (const f of fields) {
+    if (!f.enabled || f.key === "") continue;
+    if (f.kind === "file") {
+      if (!f.filePath) continue;
+      let data: Buffer;
+      try {
+        data = await readFile(f.filePath);
+      } catch (err) {
+        const code = (err as { code?: string }).code ?? "error";
+        throw new EngineError("UNKNOWN", `Could not read the file for field "${f.key}" (${code}).`);
+      }
+      form.append(f.key, new Blob([new Uint8Array(data)]), basename(f.filePath));
+    } else {
+      form.append(f.key, f.value);
+    }
+  }
+  // Let the platform encode the form, so the boundary and escaping follow the standard.
+  const encoded = new Response(form);
+  const contentType = encoded.headers.get("content-type") ?? "multipart/form-data";
+  return { body: Buffer.from(await encoded.arrayBuffer()), contentType };
+}
+
+async function buildBody(def: RequestDef, headers: [string, string][]): Promise<Buffer | null> {
   const body = def.body;
+  const setType = (type: string): void => {
+    if (!hasHeader(headers, "content-type")) headers.push(["Content-Type", type]);
+  };
   switch (body.type) {
     case "none":
       return null;
     case "json":
-      if (!hasHeader(headers, "content-type")) headers.push(["Content-Type", "application/json"]);
+      setType("application/json");
       return Buffer.from(body.text, "utf8");
     case "text":
-      if (!hasHeader(headers, "content-type")) {
-        headers.push(["Content-Type", body.contentType ?? "text/plain"]);
-      }
+      setType(body.contentType ?? "text/plain");
       return Buffer.from(body.text, "utf8");
-    default:
-      throw new EngineError("UNKNOWN", `Body type "${body.type}" is not supported yet.`);
+    case "form-urlencoded":
+      setType("application/x-www-form-urlencoded");
+      return Buffer.from(encodeFormUrlencoded(body.fields), "utf8");
+    case "multipart": {
+      const { body: buf, contentType } = await multipartBody(body.fields);
+      setType(contentType);
+      return buf;
+    }
+    case "graphql":
+      setType("application/json");
+      return Buffer.from(graphqlPayload(body), "utf8");
   }
 }
 
-export function prepareRequest(def: RequestDef, opts: EngineOptions): PreparedRequest {
-  const url = parseUrl(buildRequestUrl(def.url, def.params));
+export async function prepareRequest(
+  def: RequestDef,
+  opts: EngineOptions,
+  ctx: ExecuteContext = {},
+): Promise<PreparedRequest> {
+  const auth = authParts(resolveAuth(def.auth, ctx.parentAuths));
+  let rawUrl = buildRequestUrl(def.url, def.params);
+  if (auth.query.length > 0) {
+    const hashIndex = rawUrl.indexOf("#");
+    const hash = hashIndex === -1 ? "" : rawUrl.slice(hashIndex);
+    const noHash = hashIndex === -1 ? rawUrl : rawUrl.slice(0, hashIndex);
+    const extra = auth.query
+      .map(([k, v]) => `${encodeQueryComponent(k)}=${encodeQueryComponent(v)}`)
+      .join("&");
+    rawUrl = `${noHash}${noHash.includes("?") ? "&" : "?"}${extra}${hash}`;
+  }
+  const url = parseUrl(rawUrl);
   const headers: [string, string][] = def.headers
     .filter((h) => h.enabled && h.key.trim() !== "")
     .map((h) => [h.key.trim(), h.value]);
-  const body = buildBody(def, headers);
+  // A header the user typed in the headers table wins over the one auth would add.
+  for (const [k, v] of auth.headers) if (!hasHeader(headers, k)) headers.push([k, v]);
+  const body = await buildBody(def, headers);
   if (!hasHeader(headers, "user-agent")) headers.push(["User-Agent", `Dispatch/${opts.version}`]);
   if (!hasHeader(headers, "accept")) headers.push(["Accept", "*/*"]);
   if (!hasHeader(headers, "accept-encoding")) {
@@ -238,7 +306,11 @@ export class HttpEngine {
     return this.inflight.size;
   }
 
-  async execute(executionId: string, def: RequestDef): Promise<ExecutionResult> {
+  async execute(
+    executionId: string,
+    def: RequestDef,
+    ctx: ExecuteContext = {},
+  ): Promise<ExecutionResult> {
     const base: ExecutionResult = {
       executionId,
       ok: false,
@@ -247,12 +319,22 @@ export class HttpEngine {
       unresolvedVariables: [],
     };
 
+    // Registered before the body is built, so a cancel during a slow file read still counts.
+    const controller = new AbortController();
+    this.inflight.set(executionId, controller);
+
     let prepared: PreparedRequest;
     try {
-      prepared = prepareRequest(def, this.opts);
+      prepared = await prepareRequest(def, this.opts, ctx);
+      if (controller.signal.aborted) throw new EngineError("CANCELLED");
     } catch (err) {
+      this.inflight.delete(executionId);
       const e = toEngineError(err);
-      return { ...base, error: { code: e.code, message: e.message } };
+      return {
+        ...base,
+        ...(e.code === "CANCELLED" ? { cancelled: true } : {}),
+        error: { code: e.code, message: e.message },
+      };
     }
     base.request = {
       method: prepared.method,
@@ -263,8 +345,6 @@ export class HttpEngine {
         : {}),
     };
 
-    const controller = new AbortController();
-    this.inflight.set(executionId, controller);
     let timedOut = false;
     const timer =
       def.settings.timeoutMs > 0
