@@ -120,6 +120,14 @@ test("collection, assertion, environment, cURL import and code snippet", async (
 test("secret environment values are masked in history and survive a restart", async () => {
   const dir = newUserDataDir();
   let { app, page } = await launchApp(dir);
+  // Without an OS keyring (Linux CI runners use Electron's "basic_text" fallback) the app
+  // keeps secrets in memory for the session only, so they must not survive a restart.
+  const encrypts = await app.evaluate(({ safeStorage }) => {
+    if (!safeStorage.isEncryptionAvailable()) return false;
+    const backend =
+      process.platform === "linux" ? safeStorage.getSelectedStorageBackend() : undefined;
+    return backend !== "basic_text";
+  });
   try {
     await page.getByRole("tab", { name: "Envs" }).click();
     await page.getByRole("button", { name: "Edit Globals" }).click();
@@ -153,12 +161,14 @@ test("secret environment values are masked in history and survive a restart", as
   const db = readFileSync(join(dir, "dispatch.db"));
   expect(db.includes(Buffer.from("e2e-secret-value"))).toBe(false);
 
-  // safeStorage kept it, encrypted, for the next start.
+  // safeStorage kept it, encrypted, for the next start; without a keyring it is gone.
   ({ app, page } = await launchApp(dir));
   try {
     await page.getByRole("tab", { name: "Envs" }).click();
     await page.getByRole("button", { name: "Edit Globals" }).click();
-    await expect(page.getByLabel("Secret value of token")).toHaveValue("e2e-secret-value");
+    await expect(page.getByLabel("Secret value of token")).toHaveValue(
+      encrypts ? "e2e-secret-value" : "",
+    );
   } finally {
     await app.close();
   }
