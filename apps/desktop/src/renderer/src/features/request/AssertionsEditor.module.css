@@ -30,3 +30,12 @@
   padding: 6px 8px;
   color: var(--text-muted);
 }
+
+.narrow {
+  width: 64px;
+  text-align: center;
+}
+
+.empty code {
+  font-family: var(--font-mono, monospace);
+}

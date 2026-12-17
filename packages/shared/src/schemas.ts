@@ -81,6 +81,22 @@ export const AssertionSchema = z.object({
 });
 export type Assertion = z.infer<typeof AssertionSchema>;
 
+export const CAPTURE_SOURCES = ["jsonpath", "header", "status", "body_text"] as const;
+
+/** Save a value from the response into a variable after each send (request chaining). */
+export const CaptureSchema = z.object({
+  id: z.string().min(1),
+  enabled: z.boolean(),
+  source: z.enum(CAPTURE_SOURCES),
+  /** The JSONPath or header name. */
+  path: z.string().optional(),
+  /** The variable to set, without braces. */
+  variable: z.string().max(200),
+  /** Create the variable as a secret when it doesn't exist yet. */
+  secret: z.boolean().optional(),
+});
+export type Capture = z.infer<typeof CaptureSchema>;
+
 export const RequestSettingsSchema = z.object({
   timeoutMs: z.number().int().min(0).max(600_000),
   followRedirects: z.boolean(),
@@ -104,6 +120,8 @@ export const RequestDefSchema = z.object({
   body: RequestBodySchema,
   auth: AuthSchema,
   assertions: z.array(AssertionSchema),
+  /** Older data has no captures. */
+  captures: z.array(CaptureSchema).default(() => []),
   settings: RequestSettingsSchema,
 });
 export type RequestDef = z.infer<typeof RequestDefSchema>;
@@ -183,7 +201,19 @@ export type ExecutionResult = {
   };
   timing?: Timing;
   assertions: { id: string; passed: boolean; actual?: string; message: string }[];
+  /** Values saved into variables after the response arrived. */
+  captures?: CaptureResult[];
   unresolvedVariables: string[];
+};
+
+export type CaptureResult = {
+  id: string;
+  variable: string;
+  /** The value was found and saved. */
+  saved: boolean;
+  /** The saved value, shortened; masked when the variable is secret. */
+  value?: string;
+  message: string;
 };
 
 /** Input to `http.send` over IPC. */

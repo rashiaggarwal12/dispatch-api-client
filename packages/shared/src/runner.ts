@@ -26,6 +26,8 @@ export type RunEntry = {
   timeMs?: number;
   error?: string;
   assertions: { name: string; passed: boolean; message: string }[];
+  /** Variables the request saved from its response. Values are left out of reports. */
+  captures: { variable: string; saved: boolean; message: string }[];
 };
 
 export type RunSummary = {
@@ -100,11 +102,17 @@ export function toRunEntry(
     passed: a.passed,
     message: mask(a.message),
   }));
+  const captures = (result.captures ?? []).map((c) => ({
+    variable: c.variable,
+    saved: c.saved,
+    message: mask(c.message),
+  }));
+  // A capture that failed leaves later requests without their value, so it fails the request.
   const outcome: RunOutcome = result.cancelled
     ? "cancelled"
     : !result.response
       ? "error"
-      : assertions.every((a) => a.passed)
+      : assertions.every((a) => a.passed) && captures.every((c) => c.saved)
         ? "passed"
         : "failed";
   return {
@@ -120,6 +128,7 @@ export function toRunEntry(
     ...(result.timing ? { timeMs: Math.round(result.timing.total) } : {}),
     ...(result.error && !result.cancelled ? { error: mask(result.error.message) } : {}),
     assertions,
+    captures,
   };
 }
 
@@ -133,6 +142,7 @@ export function skippedEntry(req: RunnableRequest): RunEntry {
     url: req.request.url,
     outcome: "cancelled",
     assertions: [],
+    captures: [],
   };
 }
 
@@ -165,6 +175,7 @@ const CSV_COLUMNS = [
   "Time (ms)",
   "Assertions passed",
   "Assertions total",
+  "Captured",
   "Failures",
   "Error",
 ] as const;
@@ -180,7 +191,10 @@ export function csvField(value: string | number | undefined): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** One row per request; failed assertion messages (which name the assertion) go in Failures. */
+/**
+ * One row per request. Failures lists failed assertions and captures by their messages, which
+ * name them; Captured lists the variables that were saved.
+ */
 export function runReportToCsv(report: RunReport): string {
   const rows = report.entries.map((e) => [
     e.path.join(" / "),
@@ -192,10 +206,14 @@ export function runReportToCsv(report: RunReport): string {
     e.timeMs,
     e.assertions.filter((a) => a.passed).length,
     e.assertions.length,
-    e.assertions
-      .filter((a) => !a.passed)
-      .map((a) => a.message)
-      .join("; "),
+    e.captures
+      .filter((c) => c.saved)
+      .map((c) => c.variable)
+      .join(", "),
+    [
+      ...e.assertions.filter((a) => !a.passed).map((a) => a.message),
+      ...e.captures.filter((c) => !c.saved).map((c) => c.message),
+    ].join("; "),
     e.error,
   ]);
   return [CSV_COLUMNS, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";

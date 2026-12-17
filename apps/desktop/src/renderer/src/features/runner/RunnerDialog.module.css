@@ -119,3 +119,9 @@
 .failures {
   padding-left: 16px;
 }
+
+.captured {
+  margin: 4px 0 0 74px;
+  font-size: 12px;
+  color: var(--text-muted);
+}

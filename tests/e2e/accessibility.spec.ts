@@ -51,7 +51,7 @@ for (const theme of ["dark", "light"] as const) {
           .click();
         await expectNoViolations(page, `response ${tab}`);
       }
-      for (const tab of ["Body", "Auth", "Settings"]) {
+      for (const tab of ["Body", "Auth", "Capture", "Settings"]) {
         await page
           .getByRole("tablist", { name: "Request sections" })
           .getByRole("tab", { name: tab })

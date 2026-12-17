@@ -1,4 +1,4 @@
-import type { Assertion, Auth, KeyValue, RequestBody, RequestDef } from "./schemas.js";
+import type { Assertion, Auth, Capture, KeyValue, RequestBody, RequestDef } from "./schemas.js";
 
 /** Names a user variable may have. Dynamic variables start with `$`. */
 export const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
@@ -101,7 +101,10 @@ export type ResolvedRequest = {
   secrets: string[];
 };
 
-/** Resolve variables everywhere in a request: URL, params, headers, body, auth and assertions. */
+/**
+ * Resolve variables everywhere in a request: URL, params, headers, body, auth, assertions and
+ * capture paths.
+ */
 export function resolveRequest(def: RequestDef, ctx: VariableContext): ResolvedRequest {
   const track: Tracker = { unresolved: new Set(), secrets: new Set() };
   const r = (s: string): string => resolveString(s, ctx, track);
@@ -164,6 +167,11 @@ export function resolveRequest(def: RequestDef, ctx: VariableContext): ResolvedR
       : a,
   );
 
+  // Only the path: the variable name is where the value goes, so it is never resolved.
+  const captures: Capture[] = def.captures.map((c) =>
+    c.enabled && c.path !== undefined ? { ...c, path: r(c.path) } : c,
+  );
+
   return {
     request: {
       ...def,
@@ -173,6 +181,7 @@ export function resolveRequest(def: RequestDef, ctx: VariableContext): ResolvedR
       body,
       auth,
       assertions,
+      captures,
     },
     unresolved: [...track.unresolved],
     secrets: [...track.secrets],

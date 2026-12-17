@@ -17,6 +17,7 @@ export function newRequestDef(overrides: Partial<RequestDef> = {}): RequestDef {
     body: { type: "none" },
     auth: { type: "none" },
     assertions: [],
+    captures: [],
     settings: { ...DEFAULT_REQUEST_SETTINGS },
     ...overrides,
   };

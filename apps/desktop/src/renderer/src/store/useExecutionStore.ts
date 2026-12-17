@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { newId, type ExecutionResult } from "@dispatch/shared";
+import { useEnvStore } from "./useEnvStore";
 import { useHistoryStore } from "./useHistoryStore";
 import { useTabsStore } from "./useTabsStore";
 
@@ -44,6 +45,8 @@ export const useExecutionStore = create<ExecutionState>()(
           request: tab.draft,
           itemId: tab.itemId,
         });
+        // Captured values changed an environment: show them in the editor and the URL bar.
+        if (result.captures?.some((c) => c.saved)) void useEnvStore.getState().load();
         set((s) => {
           const ex = s.byTab[tabId];
           if (ex?.runningId === executionId) {

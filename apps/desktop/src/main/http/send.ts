@@ -4,6 +4,7 @@ import {
   resolveAuthVariables,
   resolveRequest,
   runAssertions,
+  runCaptures,
   type Auth,
   type ExecutionResult,
   type RequestDef,
@@ -12,6 +13,7 @@ import {
 } from "@dispatch/shared";
 import { loadSettings } from "../settings";
 import type { LocalStore } from "../store";
+import { applyCaptures, type CaptureEdit } from "./captures";
 import type { HttpEngine } from "./engine";
 import { maskForHistory } from "./record";
 
@@ -71,9 +73,11 @@ export type SendDeps = {
   /** Told about secret values before the request runs, so logs can mask them. */
   onSecrets?: (values: string[]) => void;
   logger?: { warn: (...args: unknown[]) => void };
+  /** Permission check and sync notice for environments changed by captures. */
+  captureEdit?: CaptureEdit;
 };
 
-/** Resolve, send, check assertions and record a masked history entry. */
+/** Resolve, send, check assertions, save captured values and record a masked history entry. */
 export async function sendRequest(
   deps: SendDeps,
   input: { executionId: string; request: RequestDef; itemId?: string | null | undefined },
@@ -86,13 +90,26 @@ export async function sendRequest(
   const result: ExecutionResult = { ...raw, unresolvedVariables: prepared.unresolved };
   if (result.response) {
     const res = result.response;
-    result.assertions = runAssertions(prepared.request.assertions, {
+    const subject = {
       status: res.status,
       headers: res.headers,
       bodyText: Buffer.from(res.bodyBase64, "base64").toString("utf8"),
       timeMs: result.timing?.total ?? 0,
       sizeBytes: res.sizeBytes.body,
-    });
+    };
+    result.assertions = runAssertions(prepared.request.assertions, subject);
+    if (!result.cancelled && prepared.request.captures.some((c) => c.enabled)) {
+      const applied = applyCaptures(
+        deps.store,
+        runCaptures(prepared.request.captures, subject),
+        deps.captureEdit,
+      );
+      result.captures = applied.results;
+      if (applied.secrets.length > 0) {
+        prepared.secrets.push(...applied.secrets);
+        deps.onSecrets?.(applied.secrets);
+      }
+    }
   }
   if (!result.cancelled) {
     try {

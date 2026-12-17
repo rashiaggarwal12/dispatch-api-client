@@ -8,6 +8,7 @@ export * from "./mask.js";
 export * from "./variables.js";
 export * from "./sort-order.js";
 export * from "./assertions.js";
+export * from "./captures.js";
 export * from "./curl.js";
 export * from "./postman.js";
 export * from "./dispatch-format.js";

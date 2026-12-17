@@ -1,19 +1,20 @@
-import { JSONPath } from "jsonpath-plus";
+import {
+  asText,
+  lazyJson,
+  MISSING,
+  readValue,
+  ReadError,
+  shorten,
+  tryJson,
+  type ResponseSubject,
+  type Value,
+} from "./response-value.js";
 import type { Assertion } from "./schemas.js";
 
 /** What assertions are checked against. */
-export type AssertionSubject = {
-  status: number;
-  headers: [string, string][];
-  bodyText: string;
-  timeMs: number;
-  sizeBytes: number;
-};
+export type AssertionSubject = ResponseSubject;
 
 export type AssertionResult = { id: string; passed: boolean; actual?: string; message: string };
-
-const MISSING = Symbol("missing");
-type Value = unknown | typeof MISSING;
 
 const SOURCE_LABELS: Record<Assertion["source"], string> = {
   status: "Status",
@@ -39,16 +40,6 @@ const OPERATOR_LABELS: Record<Assertion["operator"], string> = {
   is_type: "is of type",
 };
 
-class AssertionError extends Error {}
-
-function tryJson(text: string): { ok: true; value: unknown } | { ok: false } {
-  try {
-    return { ok: true, value: JSON.parse(text) as unknown };
-  } catch {
-    return { ok: false };
-  }
-}
-
 function typeOf(v: unknown): string {
   if (v === null) return "null";
   if (Array.isArray(v)) return "array";
@@ -67,53 +58,9 @@ function deepEqual(a: unknown, b: unknown): boolean {
   );
 }
 
-function asText(v: unknown): string {
-  return typeof v === "string" ? v : (JSON.stringify(v) ?? String(v));
-}
-
-function shorten(s: string, max = 200): string {
-  return s.length > max ? `${s.slice(0, max)}…` : s;
-}
-
-/** The value an assertion looks at. Throws AssertionError when it can't be read. */
-function extract(a: Assertion, subject: AssertionSubject, json: () => unknown): Value {
-  switch (a.source) {
-    case "status":
-      return subject.status;
-    case "response_time_ms":
-      return subject.timeMs;
-    case "size_bytes":
-      return subject.sizeBytes;
-    case "body_text":
-      return subject.bodyText;
-    case "header": {
-      const name = (a.path ?? "").trim().toLowerCase();
-      if (name === "") throw new AssertionError("Enter a header name.");
-      const values = subject.headers.filter(([k]) => k.toLowerCase() === name).map(([, v]) => v);
-      return values.length === 0 ? MISSING : values.join(", ");
-    }
-    case "jsonpath": {
-      const path = (a.path ?? "").trim();
-      if (path === "") throw new AssertionError("Enter a JSONPath, like $.data[0].id.");
-      const doc = json();
-      let matches: unknown[];
-      try {
-        // eval: false — filter and script expressions are never run as JavaScript.
-        matches = JSONPath({ path, json: doc as object, wrap: true, eval: false }) as unknown[];
-      } catch (err) {
-        throw new AssertionError(
-          `Invalid JSONPath: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-      if (matches.length === 0) return MISSING;
-      return matches.length === 1 ? matches[0] : matches;
-    }
-  }
-}
-
 function numeric(v: unknown, what: string): number {
   const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  if (!Number.isFinite(n)) throw new AssertionError(`${what} is not a number.`);
+  if (!Number.isFinite(n)) throw new ReadError(`${what} is not a number.`);
   return n;
 }
 
@@ -141,19 +88,19 @@ function check(a: Assertion, actual: Value): void {
   const present = actual !== MISSING;
   switch (a.operator) {
     case "exists":
-      if (!present) throw new AssertionError("It doesn't exist.");
+      if (!present) throw new ReadError("It doesn't exist.");
       return;
     case "not_exists":
-      if (present) throw new AssertionError("It exists.");
+      if (present) throw new ReadError("It exists.");
       return;
   }
-  if (!present) throw new AssertionError("Nothing was found.");
+  if (!present) throw new ReadError("Nothing was found.");
   switch (a.operator) {
     case "eq":
-      if (!equals(actual, expected, stringSource)) throw new AssertionError("");
+      if (!equals(actual, expected, stringSource)) throw new ReadError("");
       return;
     case "neq":
-      if (equals(actual, expected, stringSource)) throw new AssertionError("");
+      if (equals(actual, expected, stringSource)) throw new ReadError("");
       return;
     case "gt":
     case "gte":
@@ -169,31 +116,31 @@ function check(a: Assertion, actual: Value): void {
             : a.operator === "lt"
               ? x < y
               : x <= y;
-      if (!ok) throw new AssertionError("");
+      if (!ok) throw new ReadError("");
       return;
     }
     case "contains":
-      if (!contains(actual, expected)) throw new AssertionError("");
+      if (!contains(actual, expected)) throw new ReadError("");
       return;
     case "not_contains":
-      if (contains(actual, expected)) throw new AssertionError("");
+      if (contains(actual, expected)) throw new ReadError("");
       return;
     case "matches_regex": {
       let re: RegExp;
       try {
         re = new RegExp(expected);
       } catch {
-        throw new AssertionError(`"${expected}" is not a valid regular expression.`);
+        throw new ReadError(`"${expected}" is not a valid regular expression.`);
       }
-      if (!re.test(asText(actual))) throw new AssertionError("");
+      if (!re.test(asText(actual))) throw new ReadError("");
       return;
     }
     case "is_type": {
       const allowed = ["string", "number", "boolean", "object", "array", "null"];
       if (!allowed.includes(expected)) {
-        throw new AssertionError(`Type must be one of: ${allowed.join(", ")}.`);
+        throw new ReadError(`Type must be one of: ${allowed.join(", ")}.`);
       }
-      if (typeOf(actual) !== expected) throw new AssertionError("");
+      if (typeOf(actual) !== expected) throw new ReadError("");
       return;
     }
   }
@@ -214,12 +161,7 @@ export function runAssertions(
   assertions: Assertion[],
   subject: AssertionSubject,
 ): AssertionResult[] {
-  let parsed: { ok: true; value: unknown } | { ok: false } | null = null;
-  const json = (): unknown => {
-    parsed ??= tryJson(subject.bodyText);
-    if (!parsed.ok) throw new AssertionError("Response is not JSON");
-    return parsed.value;
-  };
+  const json = lazyJson(subject.bodyText);
 
   return assertions
     .filter((a) => a.enabled)
@@ -227,7 +169,7 @@ export function runAssertions(
       const label = describeAssertion(a);
       let actual: Value = MISSING;
       try {
-        actual = extract(a, subject, json);
+        actual = readValue(a.source, a.path, subject, json);
         check(a, actual);
         return {
           id: a.id,

@@ -17,7 +17,7 @@ import { JsonView } from "./JsonView";
 import { TimingChart } from "./TimingChart";
 import styles from "./ResponsePane.module.css";
 
-type View = "pretty" | "raw" | "headers" | "timing" | "assertions" | "request";
+type View = "pretty" | "raw" | "headers" | "timing" | "assertions" | "captures" | "request";
 
 function AssertionResults({ result }: { result: ExecutionResult }): JSX.Element {
   if (result.assertions.length === 0) {
@@ -36,6 +36,31 @@ function AssertionResults({ result }: { result: ExecutionResult }): JSX.Element 
           </span>
           <span className={styles.srOnly}>{a.passed ? "Passed: " : "Failed: "}</span>
           <span>{a.message}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CaptureResults({ result }: { result: ExecutionResult }): JSX.Element {
+  const captures = result.captures ?? [];
+  return (
+    <ul className={styles.assertions} aria-label="Captured variables">
+      {captures.map((c) => (
+        <li key={c.id} data-passed={c.saved} data-testid="capture-result">
+          <span className={styles.assertIcon} aria-hidden="true">
+            {c.saved ? "✓" : "✗"}
+          </span>
+          <span className={styles.srOnly}>{c.saved ? "Saved: " : "Not saved: "}</span>
+          <span>
+            {c.message}
+            {c.value !== undefined && (
+              <>
+                {": "}
+                <code className={styles.captureValue}>{c.value}</code>
+              </>
+            )}
+          </span>
         </li>
       ))}
     </ul>
@@ -242,7 +267,12 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
   }
 
   const res = result.response;
-  const shown: View = res ? view : "request";
+  // The Captured view only exists for requests with captures.
+  const shown: View = !res
+    ? "request"
+    : view === "captures" && !result.captures?.length
+      ? "pretty"
+      : view;
   return (
     <section className={styles.pane} aria-label="Response">
       {res ? (
@@ -305,6 +335,15 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
                       }
                     : {}),
                 },
+                ...(result.captures && result.captures.length > 0
+                  ? [
+                      {
+                        id: "captures" as const,
+                        label: "Captured",
+                        badge: `${result.captures.filter((c) => c.saved).length}/${result.captures.length}`,
+                      },
+                    ]
+                  : []),
               ]
             : []),
           { id: "request", label: "Request" },
@@ -327,6 +366,11 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
         {res && shown === "assertions" && (
           <div className={styles.scroll}>
             <AssertionResults result={result} />
+          </div>
+        )}
+        {res && shown === "captures" && (
+          <div className={styles.scroll}>
+            <CaptureResults result={result} />
           </div>
         )}
         {shown === "request" && (

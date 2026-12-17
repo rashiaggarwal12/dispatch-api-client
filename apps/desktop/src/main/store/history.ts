@@ -121,9 +121,11 @@ export class HistoryRepo {
   get(id: string): HistoryEntry | undefined {
     const row = this.db.get<HistoryRow>("SELECT * FROM history WHERE id = ?", [id]);
     if (!row) return undefined;
+    const request = JSON.parse(row.request) as Partial<RequestDef>;
     return {
       ...summary(row),
-      request: JSON.parse(row.request) as RequestDef,
+      // Entries from before request chaining have no captures.
+      request: { ...request, captures: request.captures ?? [] } as RequestDef,
       result: JSON.parse(row.response_summary) as HistoryEntry["result"],
     };
   }

@@ -254,3 +254,8 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+.captureValue {
+  font-family: var(--font-mono);
+  word-break: break-all;
+}

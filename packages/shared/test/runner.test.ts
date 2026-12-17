@@ -212,7 +212,44 @@ describe("toRunEntry", () => {
       url: "{{baseUrl}}/login",
       outcome: "cancelled",
       assertions: [],
+      captures: [],
     });
+  });
+
+  it("fails a request whose capture failed and masks secrets in capture messages", () => {
+    const entry = toRunEntry(
+      req,
+      {
+        ...result(),
+        assertions: [],
+        captures: [
+          { id: "c1", variable: "token", saved: true, value: "s3cret", message: "Saved {{token}}" },
+          {
+            id: "c2",
+            variable: "id",
+            saved: false,
+            message: "{{id}} from JSONPath $.s3cret: Nothing was found.",
+          },
+        ],
+      },
+      ["s3cret"],
+    );
+    expect(entry.outcome).toBe("failed");
+    expect(entry.captures).toEqual([
+      { variable: "token", saved: true, message: "Saved {{token}}" },
+      {
+        variable: "id",
+        saved: false,
+        message: "{{id}} from JSONPath $.••••••: Nothing was found.",
+      },
+    ]);
+    expect(JSON.stringify(entry)).not.toContain("s3cret");
+    const passing = toRunEntry(req, {
+      ...result(),
+      assertions: [],
+      captures: [{ id: "c1", variable: "token", saved: true, message: "Saved {{token}}" }],
+    });
+    expect(passing.outcome).toBe("passed");
   });
 });
 
@@ -228,6 +265,10 @@ const entries: RunEntry[] = [
     statusText: "OK",
     timeMs: 10,
     assertions: [{ name: "Status equals 200", passed: true, message: "ok" }],
+    captures: [
+      { variable: "token", saved: true, message: "Saved {{token}}" },
+      { variable: "userId", saved: true, message: "Saved {{userId}}" },
+    ],
   },
   {
     itemId: newId(),
@@ -243,6 +284,7 @@ const entries: RunEntry[] = [
       { name: "Status equals 200", passed: false, message: "Status equals 200, but got 500" },
       { name: "Body contains x", passed: false, message: "Body contains x: missing\nline" },
     ],
+    captures: [{ variable: "id", saved: false, message: "{{id}} from JSONPath $.id: Nothing" }],
   },
   {
     itemId: newId(),
@@ -253,6 +295,7 @@ const entries: RunEntry[] = [
     outcome: "error",
     error: "Connection refused",
     assertions: [],
+    captures: [],
   },
   {
     itemId: newId(),
@@ -262,6 +305,7 @@ const entries: RunEntry[] = [
     url: "/never",
     outcome: "cancelled",
     assertions: [],
+    captures: [],
   },
 ];
 
@@ -300,15 +344,15 @@ describe("report export", () => {
   it("writes one CSV row per request with quoting and formula guards", () => {
     const lines = runReportToCsv(report).split("\r\n");
     expect(lines[0]).toBe(
-      "Folder,Request,Method,URL,Outcome,Status,Time (ms),Assertions passed,Assertions total,Failures,Error",
+      "Folder,Request,Method,URL,Outcome,Status,Time (ms),Assertions passed,Assertions total,Captured,Failures,Error",
     );
-    expect(lines[1]).toBe(",ok,GET,/ok,passed,200,10,1,1,,");
+    expect(lines[1]).toBe(',ok,GET,/ok,passed,200,10,1,1,"token, userId",,');
     // The newline inside a quoted field stays in the field; rows end with CRLF.
     expect(lines[2]).toBe(
-      'A / B,"say ""hi"", again",POST,\'=HYPERLINK(1),failed,500,25,0,2,"Status equals 200, but got 500; Body contains x: missing\nline",',
+      'A / B,"say ""hi"", again",POST,\'=HYPERLINK(1),failed,500,25,0,2,,"Status equals 200, but got 500; Body contains x: missing\nline; {{id}} from JSONPath $.id: Nothing",',
     );
-    expect(lines[3]).toBe(",down,GET,/down,error,,,0,0,,Connection refused");
-    expect(lines[4]).toBe(",never,GET,/never,cancelled,,,0,0,,");
+    expect(lines[3]).toBe(",down,GET,/down,error,,,0,0,,,Connection refused");
+    expect(lines[4]).toBe(",never,GET,/never,cancelled,,,0,0,,,");
     expect(lines[5]).toBe("");
   });
 

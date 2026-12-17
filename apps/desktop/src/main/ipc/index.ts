@@ -113,7 +113,12 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
     deps.updates.install();
   });
 
-  handle(IPC.httpSend, SendRequestInputSchema, (input) => sendRequest(deps, input));
+  handle(IPC.httpSend, SendRequestInputSchema, (input) =>
+    sendRequest(
+      { ...deps, captureEdit: { guard, notify: (ws) => cloud?.engine.notifyLocalChange(ws) } },
+      input,
+    ),
+  );
   handle(IPC.httpCancel, CancelRequestInputSchema, (input) => engine.cancel(input.executionId));
   handle(IPC.httpFetchSchema, FetchSchemaInputSchema, (input) => fetchSchema(deps, input));
   handle(IPC.httpCachedSchema, CachedSchemaInputSchema, (input) => cachedSchema(store, input.url));

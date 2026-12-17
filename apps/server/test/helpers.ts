@@ -119,6 +119,7 @@ export function requestChange(
         body: { type: "none" },
         auth: { type: "inherit" },
         assertions: [],
+        captures: [],
         settings: { timeoutMs: 30000, followRedirects: true, maxRedirects: 10, verifyTls: true },
       },
     },

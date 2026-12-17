@@ -27,9 +27,15 @@ export function maskForHistory(
     // A server that echoes the request back would otherwise leave the secret in history.
     const text = Buffer.from(response.bodyBase64, "base64").toString("utf8");
     const masked = maskText(text, secrets);
-    if (masked !== text) {
-      response = { ...response, bodyBase64: Buffer.from(masked, "utf8").toString("base64") };
-    }
+    response = {
+      ...response,
+      ...(masked !== text ? { bodyBase64: Buffer.from(masked, "utf8").toString("base64") } : {}),
+      // A secret in the URL comes back in the final URL and any redirect URLs.
+      finalUrl: maskText(response.finalUrl, secrets),
+      redirects: response.redirects.map((r) => ({ ...r, url: maskText(r.url, secrets) })),
+      // e.g. a Location header pointing at the URL with the secret in it
+      headers: response.headers.map(([k, v]): [string, string] => [k, maskText(v, secrets)]),
+    };
   }
   return {
     request: maskRequestDef(def, secrets),

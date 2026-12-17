@@ -41,6 +41,14 @@ function secretValues(): string[] {
     .map((v) => v.value);
 }
 
+/** Failed assertions and captures, in that order. */
+function failures(entry: RunEntry): string[] {
+  return [
+    ...entry.assertions.filter((a) => !a.passed).map((a) => a.message),
+    ...entry.captures.filter((c) => !c.saved).map((c) => c.message),
+  ];
+}
+
 function errorEntry(req: RunnableRequest, err: unknown): RunEntry {
   return { ...skippedEntry(req), outcome: "error", error: errorMessage(err) };
 }
@@ -95,7 +103,7 @@ export function RunnerDialog({ root, onClose }: Props): JSX.Element {
     setNotice(null);
     setExportError(null);
     const startedAt = new Date().toISOString();
-    const secrets = secretValues();
+    let secrets = secretValues();
     const done: RunEntry[] = [];
     for (const req of requests) {
       if (stop.current) break;
@@ -108,6 +116,11 @@ export function RunnerDialog({ root, onClose }: Props): JSX.Element {
           request: req.request,
           itemId: req.itemId,
         });
+        if (result.captures?.some((c) => c.saved)) {
+          // The next requests read the new values in main; reload so a new secret is masked too.
+          await useEnvStore.getState().load();
+          secrets = secretValues();
+        }
         entry = toRunEntry(req, result, secrets);
       } catch (err) {
         entry = errorEntry(req, err);
@@ -262,14 +275,21 @@ export function RunnerDialog({ root, onClose }: Props): JSX.Element {
                     )}
                   </div>
                   {entry?.error && <div className={styles.detail}>{entry.error}</div>}
-                  {entry && entry.assertions.some((a) => !a.passed) && (
+                  {entry && failures(entry).length > 0 && (
                     <ul className={styles.failures}>
-                      {entry.assertions
-                        .filter((a) => !a.passed)
-                        .map((a, j) => (
-                          <li key={j}>{a.message}</li>
-                        ))}
+                      {failures(entry).map((message, j) => (
+                        <li key={j}>{message}</li>
+                      ))}
                     </ul>
+                  )}
+                  {entry && entry.captures.some((c) => c.saved) && (
+                    <div className={styles.captured}>
+                      Captured{" "}
+                      {entry.captures
+                        .filter((c) => c.saved)
+                        .map((c) => `{{${c.variable}}}`)
+                        .join(", ")}
+                    </div>
                   )}
                 </li>
               );
