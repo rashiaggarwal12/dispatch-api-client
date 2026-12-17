@@ -1,0 +1,121 @@
+.intro {
+  margin: 0;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.summary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.notice {
+  margin: 0;
+  color: var(--status-2xx);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: min(620px, 80vw);
+}
+
+.row {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row[data-outcome="running"] {
+  background: var(--hover);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.outcome {
+  flex: 0 0 64px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.outcome[data-outcome="passed"] {
+  color: var(--status-2xx);
+}
+
+.outcome[data-outcome="failed"],
+.outcome[data-outcome="error"] {
+  color: var(--danger);
+}
+
+.method {
+  flex: 0 0 56px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--syntax-keyword);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path {
+  color: var(--text-muted);
+}
+
+.status,
+.time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.time {
+  color: var(--text-muted);
+  min-width: 56px;
+  text-align: right;
+}
+
+.s2xx {
+  color: var(--status-2xx);
+}
+.s3xx {
+  color: var(--status-3xx);
+}
+.s4xx {
+  color: var(--status-4xx);
+}
+.s5xx,
+.sOther {
+  color: var(--status-5xx);
+}
+
+.detail,
+.failures {
+  margin: 4px 0 0 74px;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.failures {
+  padding-left: 16px;
+}

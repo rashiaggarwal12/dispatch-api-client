@@ -7,11 +7,15 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useTabsStore } from "../../store/useTabsStore";
 import { useTreeStore } from "../../store/useTreeStore";
 import btn from "../../components/Button.module.css";
+import { RunnerDialog } from "../runner/RunnerDialog";
 import { ItemSettingsDialog } from "./ItemSettingsDialog";
 import styles from "./Sidebar.module.css";
 
 type Pending =
-  { kind: "delete"; item: Item; count: number } | { kind: "settings"; item: Item } | null;
+  | { kind: "delete"; item: Item; count: number }
+  | { kind: "settings"; item: Item }
+  | { kind: "run"; item: Item }
+  | null;
 
 type Props = {
   onImport: () => void;
@@ -51,6 +55,7 @@ function RowMenu({
       : [
           ["new-request", "New request here"],
           ["new-folder", "New folder"],
+          ["run", "Run…"],
           ["rename", "Rename"],
           ["duplicate", "Duplicate"],
           ["settings", item.kind === "collection" ? "Auth and variables…" : "Folder auth…"],
@@ -191,6 +196,9 @@ export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props)
         break;
       case "settings":
         setPending({ kind: "settings", item });
+        break;
+      case "run":
+        setPending({ kind: "run", item });
         break;
       case "export-dispatch":
       case "export-postman":
@@ -411,6 +419,7 @@ export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props)
   const roots = childrenOf.get(null) ?? [];
   const pendingDelete = pending?.kind === "delete" ? pending : null;
   const pendingSettings = pending?.kind === "settings" ? pending : null;
+  const pendingRun = pending?.kind === "run" ? pending : null;
 
   return (
     <div className={styles.history}>
@@ -516,6 +525,7 @@ export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props)
           </p>
         </Modal>
       )}
+      {pendingRun && <RunnerDialog root={pendingRun.item} onClose={() => setPending(null)} />}
       {pendingSettings && (
         <ItemSettingsDialog
           item={pendingSettings.item}
