@@ -74,6 +74,7 @@ test("collection, assertion, environment, cURL import and code snippet", async (
     await envDialog.getByLabel("Variables key 2").fill("who");
     await envDialog.getByLabel("Value of who").fill("from-env");
     await envDialog.getByRole("button", { name: "Save" }).click();
+    await expect(envDialog).toBeHidden();
     await page.getByLabel("Request URL").fill("{{baseUrl}}/echo?who={{who}}");
     await send(page);
     await page.getByRole("tab", { name: "Raw" }).click();
