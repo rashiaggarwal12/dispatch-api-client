@@ -14,10 +14,12 @@ import {
   type BodyKind,
 } from "./body";
 import { JsonView } from "./JsonView";
+import { ResponseDiff } from "./ResponseDiff";
 import { TimingChart } from "./TimingChart";
 import styles from "./ResponsePane.module.css";
 
-type View = "pretty" | "raw" | "headers" | "timing" | "assertions" | "captures" | "request";
+type View =
+  "pretty" | "raw" | "headers" | "timing" | "assertions" | "captures" | "diff" | "request";
 
 function AssertionResults({ result }: { result: ExecutionResult }): JSX.Element {
   if (result.assertions.length === 0) {
@@ -344,6 +346,7 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
                       },
                     ]
                   : []),
+                { id: "diff" as const, label: "Diff" },
               ]
             : []),
           { id: "request", label: "Request" },
@@ -366,6 +369,11 @@ export function ResponsePane({ tabId }: { tabId: string }): JSX.Element {
         {res && shown === "assertions" && (
           <div className={styles.scroll}>
             <AssertionResults result={result} />
+          </div>
+        )}
+        {res && shown === "diff" && (
+          <div className={styles.scroll}>
+            <ResponseDiff key={result.executionId} result={result} />
           </div>
         )}
         {res && shown === "captures" && (

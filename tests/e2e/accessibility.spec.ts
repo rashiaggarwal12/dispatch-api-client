@@ -44,7 +44,7 @@ for (const theme of ["dark", "light"] as const) {
       await expect(page.getByTestId("response-status")).toHaveText("200 OK");
       await expectNoViolations(page, "JSON response");
 
-      for (const tab of ["Headers", "Timing", "Request"]) {
+      for (const tab of ["Headers", "Timing", "Diff", "Request"]) {
         await page
           .getByRole("tablist", { name: "Response views" })
           .getByRole("tab", { name: tab })
