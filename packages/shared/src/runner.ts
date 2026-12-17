@@ -55,8 +55,9 @@ const bySidebarOrder = (a: Item, b: Item): number =>
   a.sortOrder - b.sortOrder || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /**
- * Every saved request under `rootId` (a collection, folder or request), depth first in the
- * order the sidebar shows them.
+ * Every saved HTTP request under `rootId` (a collection, folder or request), depth first in the
+ * order the sidebar shows them. WebSocket requests are left out: they stay open, so a run can't
+ * check them.
  */
 export function collectRequests(items: readonly Item[], rootId: string): RunnableRequest[] {
   const live = items.filter((i) => !i.deleted);
@@ -75,7 +76,7 @@ export function collectRequests(items: readonly Item[], rootId: string): Runnabl
     if (seen.has(item.id)) return; // a corrupt tree must not loop forever
     seen.add(item.id);
     if (item.kind === "request") {
-      if (item.request) {
+      if (item.request && item.request.protocol !== "websocket") {
         out.push({ itemId: item.id, name: item.name, path, request: item.request });
       }
       return;

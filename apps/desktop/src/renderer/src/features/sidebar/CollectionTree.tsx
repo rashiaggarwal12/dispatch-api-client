@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { methodBadge } from "../../lib/format";
 import type { Item } from "@dispatch/shared";
 import { Modal } from "../../components/Modal";
 import { errorMessage } from "../../lib/errors";
@@ -336,7 +337,7 @@ export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props)
           >
             {renaming === item.id ? (
               <div className={styles.row}>
-                <span className={styles.method}>{item.request?.method ?? "GET"}</span>
+                <span className={styles.method}>{methodBadge(item.request)}</span>
                 {renderName(item)}
               </div>
             ) : (
@@ -348,9 +349,9 @@ export function CollectionTree({ onImport, onMoveToWorkspace, onSignIn }: Props)
                 title="Alt+↑/↓ to reorder, F2 to rename"
               >
                 <span
-                  className={`${styles.method} ${styles[`m${item.request?.method ?? "GET"}`] ?? ""}`}
+                  className={`${styles.method} ${styles[`m${methodBadge(item.request)}`] ?? ""}`}
                 >
-                  {item.request?.method ?? "GET"}
+                  {methodBadge(item.request)}
                 </span>
                 {renderName(item)}
               </button>

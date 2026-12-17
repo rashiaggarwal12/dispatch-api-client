@@ -80,6 +80,11 @@ const api: DispatchApi = {
   runner: {
     exportReport: (input) => ipcRenderer.invoke(IPC.runnerExportReport, input),
   },
+  ws: {
+    connect: (input) => ipcRenderer.invoke(IPC.wsConnect, input),
+    send: (input) => ipcRenderer.invoke(IPC.wsSend, input),
+    close: (input) => ipcRenderer.invoke(IPC.wsClose, input),
+  },
   on: (event, cb) => {
     if (!isEventName(event)) throw new Error(`Unknown event: ${String(event)}`);
     // Never hand the IpcRendererEvent (which carries `sender`) to the renderer.

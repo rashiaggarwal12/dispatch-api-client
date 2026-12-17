@@ -2,7 +2,18 @@ import Fastify, { type FastifyInstance } from "fastify";
 import mercurius from "mercurius";
 import selfsigned from "selfsigned";
 import { gzipSync, deflateSync, brotliCompressSync } from "node:zlib";
+import type { IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
+import { WebSocketServer, type RawData, type WebSocket } from "ws";
+
+/** The part of an HTTP or HTTPS server that WebSocket upgrades need. */
+type HttpServer = {
+  on(
+    event: "upgrade",
+    listener: (req: IncomingMessage, socket: Duplex, head: Buffer) => void,
+  ): unknown;
+};
 
 /** 1x1 transparent PNG. */
 const PNG_1X1 = Buffer.from(
@@ -116,6 +127,49 @@ function buildApp(): FastifyInstance {
   return app;
 }
 
+/**
+ * WebSocket endpoints on an HTTP(S) server:
+ * - `/ws` greets with the handshake it got, then echoes every message back. The text `close`
+ *   closes with code 4000, `binary` sends three bytes, and `burst:N` sends N numbered messages.
+ * - `/ws/reject` refuses the handshake with 401.
+ */
+function attachWebSockets(server: HttpServer): WebSocketServer {
+  const wss = new WebSocketServer({ noServer: true, handleProtocols: (p) => [...p][0] ?? false });
+  server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const path = (req.url ?? "").split("?")[0];
+    if (path === "/ws") {
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+    } else {
+      const status = path === "/ws/reject" ? "401 Unauthorized" : "404 Not Found";
+      socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`);
+    }
+  });
+  wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
+    ws.send(
+      JSON.stringify({
+        type: "welcome",
+        url: req.url,
+        protocol: ws.protocol,
+        headers: {
+          authorization: req.headers.authorization,
+          "x-client": req.headers["x-client"],
+          "user-agent": req.headers["user-agent"],
+        },
+      }),
+    );
+    ws.on("message", (data: RawData, isBinary: boolean) => {
+      const text = isBinary ? null : data.toString();
+      if (text === "close") ws.close(4000, "Closed by request");
+      else if (text === "binary") ws.send(Buffer.from([1, 2, 3]));
+      else if (text?.startsWith("burst:")) {
+        const n = Math.min(Number(text.slice(6)) || 0, 10_000);
+        for (let i = 1; i <= n; i++) ws.send(`message ${i}`);
+      } else ws.send(data, { binary: isBinary });
+    });
+  });
+  return wss;
+}
+
 export type EchoServer = {
   httpUrl: string;
   httpsUrl: string;
@@ -128,6 +182,7 @@ export async function startEchoServer(
   const host = opts.host ?? "127.0.0.1";
   const http = buildApp();
   await http.listen({ port: opts.port ?? 0, host });
+  const wss = attachWebSockets(http.server);
 
   const pems = selfsigned.generate([{ name: "commonName", value: "localhost" }], {
     days: 1,
@@ -138,6 +193,7 @@ export async function startEchoServer(
     scope.all("/echo", async (req) => ({ method: req.method, secure: true, url: req.url }));
   });
   await httpsApp.listen({ port: opts.httpsPort ?? 0, host });
+  const wssSecure = attachWebSockets(httpsApp.server);
 
   const httpPort = (http.server.address() as AddressInfo).port;
   const httpsPort = (httpsApp.server.address() as AddressInfo).port;
@@ -145,6 +201,10 @@ export async function startEchoServer(
     httpUrl: `http://${host}:${httpPort}`,
     httpsUrl: `https://${host}:${httpsPort}`,
     close: async () => {
+      for (const server of [wss, wssSecure]) {
+        for (const client of server.clients) client.terminate();
+        server.close();
+      }
       await Promise.all([http.close(), httpsApp.close()]);
     },
   };

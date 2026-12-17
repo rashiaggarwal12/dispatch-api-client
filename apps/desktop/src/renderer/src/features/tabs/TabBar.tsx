@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { methodBadge } from "../../lib/format";
 import { useTabsStore } from "../../store/useTabsStore";
 import styles from "./TabBar.module.css";
 
@@ -41,8 +42,8 @@ export function TabBar({ onClose }: Props): JSX.Element {
                 if (e.button === 1) onClose(t.id);
               }}
             >
-              <span className={`${styles.method} ${styles[`m${t.draft.method}`] ?? ""}`}>
-                {t.draft.method}
+              <span className={`${styles.method} ${styles[`m${methodBadge(t.draft)}`] ?? ""}`}>
+                {methodBadge(t.draft)}
               </span>
               <span className={styles.name}>{t.name}</span>
               {t.dirty && (

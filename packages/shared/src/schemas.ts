@@ -112,7 +112,12 @@ export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
   verifyTls: true,
 };
 
+export const REQUEST_PROTOCOLS = ["http", "websocket"] as const;
+export type RequestProtocol = (typeof REQUEST_PROTOCOLS)[number];
+
 export const RequestDefSchema = z.object({
+  /** A WebSocket request uses the URL, params, headers, auth and settings for its handshake. */
+  protocol: z.enum(REQUEST_PROTOCOLS).default("http"),
   method: HttpMethodSchema,
   url: z.string().max(65_536),
   params: z.array(KeyValueSchema),

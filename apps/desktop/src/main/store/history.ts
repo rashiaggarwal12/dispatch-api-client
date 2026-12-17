@@ -124,8 +124,12 @@ export class HistoryRepo {
     const request = JSON.parse(row.request) as Partial<RequestDef>;
     return {
       ...summary(row),
-      // Entries from before request chaining have no captures.
-      request: { ...request, captures: request.captures ?? [] } as RequestDef,
+      // Entries from before request chaining and WebSockets have no captures or protocol.
+      request: {
+        ...request,
+        protocol: request.protocol ?? "http",
+        captures: request.captures ?? [],
+      } as RequestDef,
       result: JSON.parse(row.response_summary) as HistoryEntry["result"],
     };
   }

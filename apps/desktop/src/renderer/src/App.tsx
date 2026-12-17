@@ -34,6 +34,8 @@ import { useEnvStore } from "./store/useEnvStore";
 import { useExecutionStore } from "./store/useExecutionStore";
 import { persistTabs, selectActiveTab, SCRATCH_NAME, useTabsStore } from "./store/useTabsStore";
 import { useTreeStore } from "./store/useTreeStore";
+import { startWebSockets, useWsStore } from "./store/useWsStore";
+import { WsPane } from "./features/websocket/WsPane";
 import styles from "./App.module.css";
 
 type Dialog =
@@ -110,9 +112,11 @@ export function App(): JSX.Element {
     void useTabsStore.getState().init();
     const stopCloud = startCloud();
     const stopTabs = persistTabs();
+    const stopWs = startWebSockets();
     return () => {
       stopCloud();
       stopTabs();
+      stopWs();
     };
   }, []);
 
@@ -127,6 +131,7 @@ export function App(): JSX.Element {
   const finishClose = useCallback((tabId: string) => {
     useTabsStore.getState().closeTab(tabId);
     useExecutionStore.getState().forget(tabId);
+    useWsStore.getState().forget(tabId);
   }, []);
 
   /** Save a tab: straight into its item, or through "Save as" for a scratch request. */
@@ -411,7 +416,11 @@ export function App(): JSX.Element {
                 onChange={(v) => setSplit(v / 100)}
               />
               <div className={styles.pane}>
-                <ResponsePane key={tab.id} tabId={tab.id} />
+                {tab.draft.protocol === "websocket" ? (
+                  <WsPane key={tab.id} tab={tab} />
+                ) : (
+                  <ResponsePane key={tab.id} tabId={tab.id} />
+                )}
               </div>
             </div>
           </div>

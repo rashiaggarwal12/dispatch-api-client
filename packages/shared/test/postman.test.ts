@@ -228,6 +228,13 @@ describe("Postman round trip", () => {
         name: "No request",
         request: undefined,
       },
+      // Postman v2.1 has no WebSocket requests, so this one is left out.
+      {
+        ...ping!,
+        id: "00000000-0000-4000-8000-0000000000bb",
+        name: "Socket",
+        request: newRequestDef({ protocol: "websocket", url: "ws://x" }),
+      },
     ];
     const out = exportPostman(col!.id, items) as {
       item: { name: string; protocolProfileBehavior?: unknown; request: { body?: unknown } }[];

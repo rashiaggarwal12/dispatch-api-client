@@ -1,11 +1,11 @@
 import { useId, type KeyboardEvent } from "react";
 import styles from "./SubTabs.module.css";
 
-type Tab<T extends string> = { id: T; label: string; badge?: string | number };
+export type SubTab<T extends string> = { id: T; label: string; badge?: string | number };
 
 type Props<T extends string> = {
   label: string;
-  tabs: Tab<T>[];
+  tabs: SubTab<T>[];
   value: T;
   onChange: (id: T) => void;
 };

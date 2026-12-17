@@ -36,6 +36,7 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
       "settings",
       "sync",
       "workspaces",
+      "ws",
     ]);
 
     const prefs = await app.evaluate(({ BrowserWindow }) => {

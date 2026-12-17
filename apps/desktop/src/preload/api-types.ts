@@ -1,5 +1,6 @@
 import type { Environment, ExecutionResult, Item, SendRequestInput } from "@dispatch/shared";
 import type { EventName } from "../common/ipc";
+import type { WsCloseInput, WsConnectInput, WsSendInput } from "../common/websocket";
 import type { AppSettings, SettingsUpdate } from "../common/settings";
 import type {
   CloudState,
@@ -123,6 +124,12 @@ export type DispatchApi = {
   runner: {
     /** Ask where to save a collection run report and write it. False if the user cancels. */
     exportReport: (input: ExportRunReportInput) => Promise<boolean>;
+  };
+  ws: {
+    /** Open a connection; its activity arrives as `ws:events`. */
+    connect: (input: WsConnectInput) => Promise<void>;
+    send: (input: WsSendInput) => Promise<void>;
+    close: (input: WsCloseInput) => Promise<void>;
   };
   /** Subscribe to a main-process event. Returns an unsubscribe function. */
   on: (event: EventName, cb: (payload: unknown) => void) => () => void;

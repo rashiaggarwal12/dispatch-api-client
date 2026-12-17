@@ -49,6 +49,12 @@ import { exportCollection, importFile, importText } from "../import-export";
 import { loadSettings, SETTINGS_KEY } from "../settings";
 import type { LocalStore } from "../store";
 import type { ValidatedRegistrar } from "./validated";
+import {
+  WsCloseInputSchema,
+  WsConnectInputSchema,
+  WsSendInputSchema,
+} from "../../common/websocket";
+import type { WsManager } from "../ws/manager";
 
 export const SESSION_KEY = "session";
 
@@ -75,6 +81,8 @@ export type IpcDeps = {
   cloud?: CloudService;
   /** Settings changed: apply what main owns (theme, zoom). */
   onSettingsChanged?: (settings: AppSettings) => void;
+  /** WebSocket connections. Without it the app has no WebSocket support. */
+  ws?: WsManager;
   /** The page asked for the workspace state, which it does once it listens for events. */
   onRendererReady?: () => void;
 };
@@ -280,6 +288,14 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
         } satisfies SyncStatus),
   );
   handle(IPC.syncNow, z.undefined(), () => needCloud().engine.syncNow());
+
+  const needWs = (): WsManager => {
+    if (!deps.ws) throw new Error("WebSockets aren't available.");
+    return deps.ws;
+  };
+  handle(IPC.wsConnect, WsConnectInputSchema, (input) => needWs().connect(input));
+  handle(IPC.wsSend, WsSendInputSchema, (input) => needWs().send(input));
+  handle(IPC.wsClose, WsCloseInputSchema, (input) => needWs().close(input));
 
   handle(IPC.dialogPickFile, z.undefined(), () => dialogs.pickFile());
   handle(IPC.runnerExportReport, ExportRunReportInputSchema, (input) =>

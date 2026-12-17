@@ -83,6 +83,20 @@ describe("collectRequests", () => {
     ]);
   });
 
+  it("leaves out WebSocket requests, which a run can't check", () => {
+    const root = item({ kind: "collection", name: "Mixed" });
+    const http = item({ kind: "request", name: "http" }, root.id);
+    const socket = item(
+      {
+        kind: "request",
+        name: "socket",
+        request: newRequestDef({ protocol: "websocket", url: "ws://x" }),
+      },
+      root.id,
+    );
+    expect(collectRequests([root, http, socket], root.id).map((r) => r.name)).toEqual(["http"]);
+  });
+
   it("breaks sort order ties by name", () => {
     const root = item({ kind: "collection", name: "Tie" });
     const b = item({ kind: "request", name: "b" }, root.id);

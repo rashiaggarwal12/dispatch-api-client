@@ -4,6 +4,7 @@ import { newId, type ExecutionResult } from "@dispatch/shared";
 import { useEnvStore } from "./useEnvStore";
 import { useHistoryStore } from "./useHistoryStore";
 import { useTabsStore } from "./useTabsStore";
+import { useWsStore } from "./useWsStore";
 
 type TabExecution = {
   runningId: string | null;
@@ -31,6 +32,11 @@ export const useExecutionStore = create<ExecutionState>()(
     send: async (tabId) => {
       const tab = useTabsStore.getState().tabs.find((t) => t.id === tabId);
       if (!tab || get().byTab[tabId]?.runningId) return;
+      // Send (Ctrl+Enter) on a WebSocket tab connects it, or sends the message when connected.
+      if (tab.draft.protocol === "websocket") {
+        await useWsStore.getState().primary(tabId);
+        return;
+      }
       const executionId = newId();
       set((s) => {
         s.byTab[tabId] = {

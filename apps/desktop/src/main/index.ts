@@ -8,6 +8,8 @@ import { CloudService, type CloudEvents } from "./cloud/service";
 import { createDialogs } from "./dialogs";
 import { HttpEngine } from "./http/engine";
 import { registerIpcHandlers } from "./ipc";
+import { WsManager } from "./ws/manager";
+import { WS_EVENTS } from "../common/websocket";
 import { createRegistrar } from "./ipc/validated";
 import { log, logMasker } from "./log";
 import { openLocalStore } from "./store";
@@ -169,8 +171,16 @@ void app
       }
       send(event, payload);
     };
+    const ws = new WsManager({
+      store,
+      version: app.getVersion(),
+      emit: (events) => send(WS_EVENTS, events),
+      onSecrets: (values) => logMasker.add(values),
+    });
     onPageLoading = () => {
       rendererReady = false;
+      // A reloaded page has lost its tabs' connections: drop them rather than leave them open.
+      ws.closeAll();
     };
     const onRendererReady = (): void => {
       rendererReady = true;
@@ -222,12 +232,14 @@ void app
         : undefined,
       engine,
       store,
+      ws,
       dialogs: createDialogs(() => mainWindow),
       appInfo: { version: app.getVersion(), platform: process.platform },
       logger: log,
       onSecrets: (values) => logMasker.add(values),
     });
     app.on("will-quit", () => {
+      ws.closeAll();
       cloud.engine.stop();
       updates?.stop();
       supabase?.realtime.close();

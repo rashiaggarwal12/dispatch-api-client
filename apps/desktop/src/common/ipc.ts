@@ -52,6 +52,9 @@ export const IPC = {
   dialogPickFile: "dialog:pick-file",
   dialogSaveBody: "dialog:save-body",
   runnerExportReport: "runner:export-report",
+  wsConnect: "ws:connect",
+  wsSend: "ws:send",
+  wsClose: "ws:close",
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];
@@ -65,6 +68,7 @@ export const EVENT_NAMES = [
   "remote:updated",
   "invite:result",
   "update:ready",
+  "ws:events",
 ] as const;
 export type EventName = (typeof EVENT_NAMES)[number];
 

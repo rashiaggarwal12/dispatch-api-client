@@ -75,6 +75,9 @@
 .mDELETE {
   color: var(--status-5xx);
 }
+.mWS {
+  color: var(--syntax-keyword);
+}
 
 .name {
   flex: 1;

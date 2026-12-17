@@ -10,6 +10,7 @@ export function newKeyValue(key = "", value = "", enabled = true): KeyValue {
 
 export function newRequestDef(overrides: Partial<RequestDef> = {}): RequestDef {
   return {
+    protocol: "http",
     method: "GET",
     url: "",
     params: [],

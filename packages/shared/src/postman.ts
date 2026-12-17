@@ -454,8 +454,11 @@ export function exportPostman(collectionId: string, all: Item[]): Record<string,
   const live = all.filter((i) => !i.deleted);
   const collection = live.find((i) => i.id === collectionId && i.kind === "collection");
   if (!collection) throw new ImportError("Collection not found.");
+  // Postman v2.1 has no WebSocket requests, so they are left out (Dispatch JSON keeps them).
   const children = (parentId: string): Item[] =>
-    live.filter((i) => i.parentId === parentId).sort((a, b) => a.sortOrder - b.sortOrder);
+    live
+      .filter((i) => i.parentId === parentId && i.request?.protocol !== "websocket")
+      .sort((a, b) => a.sortOrder - b.sortOrder);
 
   const toPm = (item: Item): Record<string, unknown> => {
     if (item.kind === "folder") {

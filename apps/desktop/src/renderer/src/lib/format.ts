@@ -1,3 +1,5 @@
+import type { RequestDef } from "@dispatch/shared";
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -25,4 +27,9 @@ export function decodeBase64Bytes(b64: string): Uint8Array {
 
 export function decodeBase64Text(b64: string): string {
   return new TextDecoder("utf-8", { fatal: false }).decode(decodeBase64Bytes(b64));
+}
+
+/** The badge shown for a request: its method, or WS for a WebSocket. */
+export function methodBadge(def: RequestDef | undefined): string {
+  return def?.protocol === "websocket" ? "WS" : (def?.method ?? "GET");
 }

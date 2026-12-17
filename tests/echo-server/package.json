@@ -14,10 +14,12 @@
     "fastify": "^5.12.9",
     "graphql": "^16",
     "mercurius": "^16.14.2",
-    "selfsigned": "^2"
+    "selfsigned": "^2",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/node": "^22",
+    "@types/ws": "^8",
     "tsx": "^4.23.15"
   }
 }

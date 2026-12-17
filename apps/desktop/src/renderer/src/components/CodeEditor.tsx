@@ -91,6 +91,9 @@ type Props = {
   extensions?: Extension;
 };
 
+/** The default keys, minus Ctrl/Cmd+Enter: that sends the request, so it must not add a line. */
+const editingKeymap = defaultKeymap.filter((binding) => binding.key !== "Mod-Enter");
+
 /** A CodeMirror 6 editor. The document is only replaced when `value` changes from outside. */
 export function CodeEditor({
   value,
@@ -126,7 +129,7 @@ export function CodeEditor({
           highlightSelectionMatches(),
           search({ top: true }),
           syntaxHighlighting(highlight),
-          keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
+          keymap.of([...editingKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
           theme,
           EditorView.lineWrapping,
           EditorState.readOnly.of(readOnly),

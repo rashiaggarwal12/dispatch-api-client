@@ -112,6 +112,7 @@ export function requestChange(
       name,
       sortOrder: 1,
       request: {
+        protocol: "http",
         method: "GET",
         url: "{{baseUrl}}/users",
         params: [],
