@@ -136,6 +136,8 @@ test("secret environment values are masked in history and survive a restart", as
     await dialog.getByLabel("Value of token").fill("e2e-secret-value");
     await dialog.getByLabel("token is secret").check();
     await dialog.getByRole("button", { name: "Save" }).click();
+    // The first secret save goes through the macOS Keychain, which can take a while on CI.
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
 
     await page.getByLabel("Request URL").fill(`${echo.httpUrl}/echo`);
     await page
