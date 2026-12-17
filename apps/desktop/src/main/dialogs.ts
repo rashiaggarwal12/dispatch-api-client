@@ -9,6 +9,10 @@ const JSON_FILTERS = [
   { name: "JSON", extensions: ["json"] },
   { name: "All files", extensions: ["*"] },
 ];
+const CSV_FILTERS = [
+  { name: "CSV", extensions: ["csv"] },
+  { name: "All files", extensions: ["*"] },
+];
 
 /** File access only ever happens through native dialogs the user answers. */
 export function createDialogs(getWindow: () => BrowserWindow | null): Dialogs {
@@ -44,8 +48,9 @@ export function createDialogs(getWindow: () => BrowserWindow | null): Dialogs {
       }
       return { name: basename(path), text: await readFile(path, "utf8") };
     },
-    async saveText(suggestedName, text) {
-      const res = await save({ defaultPath: basename(suggestedName), filters: JSON_FILTERS });
+    async saveText(suggestedName, text, kind = "json") {
+      const filters = kind === "csv" ? CSV_FILTERS : JSON_FILTERS;
+      const res = await save({ defaultPath: basename(suggestedName), filters });
       if (res.canceled || !res.filePath) return false;
       await writeFile(res.filePath, text, "utf8");
       return true;

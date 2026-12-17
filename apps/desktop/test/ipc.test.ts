@@ -278,6 +278,16 @@ describe("IPC store handlers", () => {
       IpcValidationError,
     );
   });
+
+  it("saves run reports as CSV or JSON through a save dialog", async () => {
+    const { invoke, dialogs } = await setup();
+    const input = { suggestedName: "API run.csv", format: "csv", text: "a,b\r\n" };
+    await expect(invoke(IPC.runnerExportReport, input)).resolves.toBe(true);
+    expect(dialogs.saveText).toHaveBeenCalledWith("API run.csv", "a,b\r\n", "csv");
+    await expect(
+      invoke(IPC.runnerExportReport, { ...input, format: "xlsx" }),
+    ).rejects.toBeInstanceOf(IpcValidationError);
+  });
 });
 
 describe("IPC tree, environment and import handlers", () => {

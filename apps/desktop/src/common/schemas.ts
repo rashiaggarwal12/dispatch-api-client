@@ -117,6 +117,14 @@ export const ExportInputSchema = z.object({
 });
 export type ExportInput = z.infer<typeof ExportInputSchema>;
 
+/** A collection run report the renderer built, to save as CSV or JSON. */
+export const ExportRunReportInputSchema = z.object({
+  suggestedName: z.string().min(1).max(200),
+  format: z.enum(["csv", "json"]),
+  text: z.string().max(50 * 1024 * 1024),
+});
+export type ExportRunReportInput = z.infer<typeof ExportRunReportInputSchema>;
+
 export const FetchSchemaInputSchema = SendRequestInputSchema;
 
 export const CachedSchemaInputSchema = z.object({ url: z.string().max(10_000) });

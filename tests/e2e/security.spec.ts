@@ -32,6 +32,7 @@ test("renderer has no Node.js access and only the typed bridge", async () => {
       "importExport",
       "items",
       "on",
+      "runner",
       "settings",
       "sync",
       "workspaces",

@@ -13,6 +13,7 @@ import type {
   CreateItemInput,
   EnvironmentsState,
   ExportInput,
+  ExportRunReportInput,
   GraphqlSchemaResult,
   HistoryEntry,
   HistoryListInput,
@@ -118,6 +119,10 @@ export type DispatchApi = {
     pickFile: () => Promise<PickedFile | null>;
     /** Ask where to save a response body and write it. Returns false if they cancel. */
     saveBody: (suggestedName: string, bodyBase64: string) => Promise<boolean>;
+  };
+  runner: {
+    /** Ask where to save a collection run report and write it. False if the user cancels. */
+    exportReport: (input: ExportRunReportInput) => Promise<boolean>;
   };
   /** Subscribe to a main-process event. Returns an unsubscribe function. */
   on: (event: EventName, cb: (payload: unknown) => void) => () => void;

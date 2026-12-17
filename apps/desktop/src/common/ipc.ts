@@ -51,6 +51,7 @@ export const IPC = {
   syncNow: "sync:now",
   dialogPickFile: "dialog:pick-file",
   dialogSaveBody: "dialog:save-body",
+  runnerExportReport: "runner:export-report",
 } as const;
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC];

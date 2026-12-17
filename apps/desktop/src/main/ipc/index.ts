@@ -14,6 +14,7 @@ import {
   CreateEnvironmentInputSchema,
   CreateItemInputSchema,
   ExportInputSchema,
+  ExportRunReportInputSchema,
   FetchSchemaInputSchema,
   HistoryListInputSchema,
   IdInputSchema,
@@ -57,7 +58,7 @@ export type Dialogs = {
   saveFile: (suggestedName: string, data: Buffer) => Promise<boolean>;
   /** Ask for a JSON file to import and read it. */
   openText: () => Promise<{ name: string; text: string } | null>;
-  saveText: (suggestedName: string, text: string) => Promise<boolean>;
+  saveText: (suggestedName: string, text: string, kind?: "json" | "csv") => Promise<boolean>;
 };
 
 export type IpcDeps = {
@@ -276,6 +277,9 @@ export function registerIpcHandlers(handle: ValidatedRegistrar, deps: IpcDeps): 
   handle(IPC.syncNow, z.undefined(), () => needCloud().engine.syncNow());
 
   handle(IPC.dialogPickFile, z.undefined(), () => dialogs.pickFile());
+  handle(IPC.runnerExportReport, ExportRunReportInputSchema, (input) =>
+    dialogs.saveText(input.suggestedName, input.text, input.format),
+  );
   handle(IPC.dialogSaveBody, SaveBodyInputSchema, (input) =>
     dialogs.saveFile(input.suggestedName, Buffer.from(input.bodyBase64, "base64")),
   );

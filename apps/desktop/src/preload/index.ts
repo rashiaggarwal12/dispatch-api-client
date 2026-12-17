@@ -77,6 +77,9 @@ const api: DispatchApi = {
     saveBody: (suggestedName, bodyBase64) =>
       ipcRenderer.invoke(IPC.dialogSaveBody, { suggestedName, bodyBase64 }),
   },
+  runner: {
+    exportReport: (input) => ipcRenderer.invoke(IPC.runnerExportReport, input),
+  },
   on: (event, cb) => {
     if (!isEventName(event)) throw new Error(`Unknown event: ${String(event)}`);
     // Never hand the IpcRendererEvent (which carries `sender`) to the renderer.
