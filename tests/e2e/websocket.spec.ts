@@ -59,7 +59,7 @@ test("connects to a WebSocket, sends and receives messages, and closes", async (
     // A long burst keeps the log bounded.
     await page.getByLabel("Message format").selectOption("text");
     await page.getByLabel("Message", { exact: true }).click();
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a"); // select all: Cmd+A on macOS
     await page.keyboard.type("burst:2500");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByText(/older entries were removed to keep the log short/)).toBeVisible();
@@ -67,7 +67,7 @@ test("connects to a WebSocket, sends and receives messages, and closes", async (
 
     // The server closes the connection.
     await page.getByLabel("Message", { exact: true }).click();
-    await page.keyboard.press("Control+a");
+    await page.keyboard.press("ControlOrMeta+a"); // select all: Cmd+A on macOS
     await page.keyboard.type("close");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(status).toHaveText("Disconnected");
