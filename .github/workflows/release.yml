@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag like v0.2.0 (matching apps/desktop/package.json) to build the installers and
-# publish them, with the update files electron-updater reads, as a GitHub Release.
+# Push a tag like v0.2.0 (matching apps/desktop/package.json) to build the Windows installer
+# and publish it, with the update files electron-updater reads, as a GitHub Release.
 on:
   push:
     tags: ["v*"]
@@ -26,7 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # Add macos-latest and ubuntu-latest here to publish those installers too.
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

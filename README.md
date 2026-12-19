@@ -134,7 +134,7 @@ The JSON tree draws 500 rows at a time and loads more as you expand, which keeps
 - Health check: `/api/v1/health`
 - Environment: `NODE_ENV=production`, `HOST=0.0.0.0`, `SUPABASE_URL`, `DATABASE_URL`
 
-**The desktop app:** pushing a version tag like `v0.2.0` builds installers for Windows, macOS and Linux and publishes them as a GitHub Release. Installed apps update themselves from there. The builds are unsigned, so Windows and macOS show a warning the first time you open them.
+**The desktop app:** pushing a version tag like `v0.2.0` builds the Windows installer and publishes it as a GitHub Release. Installed apps update themselves from there. The installer is unsigned, so Windows shows a warning the first time you open it. On macOS and Linux, run the app from source with `pnpm dev`.
 
 ## Project layout
 
