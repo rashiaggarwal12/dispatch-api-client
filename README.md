@@ -120,7 +120,7 @@ The JSON tree draws 500 rows at a time and loads more as you expand, which keeps
 
 ## Testing
 
-- **533 unit and integration tests** (Vitest) cover the shared logic, the JSON viewer, the HTTP and WebSocket engines, sync and the API.
+- **534 unit and integration tests** (Vitest) cover the shared logic, the JSON viewer, the HTTP and WebSocket engines, sync and the API.
 - **22 end-to-end tests** (Playwright) drive the real app, including accessibility checks (WCAG 2.1 AA) in light and dark themes.
 - CI runs everything on Windows, macOS and Linux on every push.
 - Line coverage: 99.6% for shared logic, 99.0% for the JSON viewer, 90.2% for the API and 89.8% for the desktop main process.

@@ -29,11 +29,11 @@ mac:
     - dmg
     - zip
   category: public.app-category.developer-tools
+  # Names the zip; the dmg has its own name below.
+  artifactName: Dispatch-${version}-mac-${arch}.${ext}
   icon: build/icon.png
 dmg:
   artifactName: Dispatch-${version}-${arch}.${ext}
-zip:
-  artifactName: Dispatch-${version}-mac-${arch}.${ext}
 linux:
   target: AppImage
   category: Development

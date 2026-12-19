@@ -46,6 +46,8 @@ export type SyncEngineDeps = {
   api: () => SyncApi | null;
   /** The workspaces the user belongs to. */
   workspaces: () => SyncTarget[];
+  /** Runs before each sync. If it fails, the sync fails and is retried. */
+  prepare?: () => Promise<void>;
   onStatus?: (status: SyncStatus) => void;
   /** Pulled rows or conflict copies changed local data. */
   onRemoteChanges?: (workspaceIds: string[]) => void;
@@ -187,6 +189,7 @@ export class SyncEngine {
     const changed = new Set<string>();
     const conflicts: ConflictCopy[] = [];
     try {
+      await this.deps.prepare?.();
       const workspaces = this.deps.workspaces().filter((w) => target === "all" || target.has(w.id));
       for (const ws of workspaces) {
         if (await this.pull(api, ws.id)) changed.add(ws.id);

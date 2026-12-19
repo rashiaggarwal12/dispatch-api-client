@@ -81,7 +81,7 @@ class FakeRealtime implements RealtimeService {
   }
 }
 
-async function device() {
+async function device(doFetch: typeof fetch = fetch) {
   const store = await openStore();
   const auth = new FakeAuth();
   const realtime = new FakeRealtime();
@@ -89,7 +89,7 @@ async function device() {
   const cloud = new CloudService({
     store,
     auth,
-    api: createHttpApi({ baseUrl, token: auth.accessToken }),
+    api: createHttpApi({ baseUrl, token: auth.accessToken, fetch: doFetch }),
     realtime,
     emit: (event, payload) => events.push({ event, payload }),
   });
@@ -183,6 +183,31 @@ describe("CloudService", () => {
     await sam.cloud.refresh();
     expect(sam.store.items.list().filter((i) => i.workspaceId === ws)).toEqual([]);
     expect(sam.cloud.state()).toMatchObject({ activeId: null, workspaces: [] });
+  });
+
+  it("loads workspaces once a sleeping server wakes up after sign-in", async () => {
+    const address = email("sleepy");
+    const first = await device();
+    await first.signIn(address);
+    const ws = (await first.cloud.createWorkspace("Team")).activeId as string;
+    first.store.items.createCollection("Payments API", ws);
+    await first.cloud.engine.syncNow();
+
+    let asleep = true;
+    const second = await device((...args) =>
+      asleep ? Promise.resolve(new Response("Bad Gateway", { status: 502 })) : fetch(...args),
+    );
+    await second.cloud.signIn(address, "password");
+    await second.cloud.engine.syncNow();
+    expect(second.cloud.state().workspaces).toEqual([]);
+    expect(second.cloud.engine.getStatus()).toMatchObject({ state: "error", lastSyncedAt: null });
+
+    asleep = false;
+    await second.cloud.engine.syncNow();
+    expect(second.cloud.state().workspaces).toEqual([{ id: ws, name: "Team", role: "owner" }]);
+    expect(second.store.items.list().map((i) => i.name)).toEqual(["Payments API"]);
+    expect(second.cloud.engine.getStatus().state).toBe("synced");
+    expect(second.events.some((e) => e.event === "workspaces:changed")).toBe(true);
   });
 
   it("keeps viewers from editing workspace data", async () => {

@@ -90,6 +90,8 @@ export function parseInviteToken(input: string): string | null {
 export class CloudService {
   readonly engine: SyncEngine;
   private me: MeResponse | null;
+  /** Whether the workspace list has been loaded from the server since signing in. */
+  private loaded = false;
   private pendingInvite: string | null = null;
   private applied: { id: string; done: Promise<void> } | null = null;
 
@@ -99,6 +101,10 @@ export class CloudService {
       store: deps.store,
       api: () => (deps.auth?.user() && deps.api ? deps.api : null),
       workspaces: () => this.syncTargets(),
+      // Loading the list at sign-in can fail (a sleeping server answers 502), so sync tries again.
+      prepare: async () => {
+        if (!this.loaded) await this.refresh();
+      },
       onStatus: (s) => deps.emit("sync:status", s),
       onRemoteChanges: (ids) => deps.emit("remote:updated", { workspaceIds: ids }),
       onConflicts: (copies) => deps.emit("sync:conflicts", { copies }),
@@ -145,6 +151,7 @@ export class CloudService {
 
   private async applySignIn(user: AuthUser): Promise<void> {
     const store = this.deps.store;
+    this.loaded = false;
     // Another account's workspaces never stay on the device.
     if (store.kv.get<string>(USER_KEY) !== user.id) {
       for (const ws of this.engine.local.workspacesOnDevice()) this.engine.local.purgeWorkspace(ws);
@@ -233,6 +240,7 @@ export class CloudService {
   async refresh(): Promise<CloudState> {
     const me = await this.api.me();
     this.me = me;
+    this.loaded = true;
     this.deps.store.kv.set(ME_KEY, me);
     const member = new Set(me.workspaces.map((w) => w.id));
     for (const ws of this.engine.local.workspacesOnDevice()) {
