@@ -4,6 +4,10 @@ A desktop API client for REST, GraphQL and WebSocket APIs, built with Electron, 
 
 It works fully offline without an account. Signing in adds team workspaces that sync between devices.
 
+**[Download for Windows](https://github.com/rashiaggarwal12/dispatch-api-client/releases/latest)**
+
+The installer is unsigned, so Windows may show a warning. Click **More info**, then **Run anyway**.
+
 ![A request with a JSON response and passing assertions, dark theme](docs/screenshots/request-dark.png)
 
 | ![POST request with the timing breakdown, light theme](docs/screenshots/timing-light.png) | ![Environment editor with a secret variable, dark theme](docs/screenshots/environments-dark.png) |
