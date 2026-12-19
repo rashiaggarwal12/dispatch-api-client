@@ -105,16 +105,16 @@ flowchart LR
 
 ## Performance
 
-Measured on a 2017 laptop (Intel Core i7-7600U, 16 GB RAM, Windows 10), using the production build. Each figure is the median of 5 runs.
+Measured on a 2017 laptop (Intel Core i7-7600U, 16 GB RAM, Windows 10), using the production build.
 
-| What                                    | Result                                                       |
-| --------------------------------------- | ------------------------------------------------------------ |
-| Start-up to a usable window             | 1.4–1.5 s                                                    |
-| Time the app adds to each request       | 6–9 ms                                                       |
-| JSON tree with a 14 MB document         | first rows in ~1 ms, no freeze over 10 ms                    |
-| 4.5 MB JSON response, from Send to tree | ~205 ms                                                      |
-| Sidebar with 2,000 requests             | scrolls at ~60 fps                                           |
-| An edit reaching a teammate's device    | ~3.4–4 s (2 s of it is a deliberate wait for typing to stop) |
+| What                                    | Result                                                                        |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| Start-up to a usable window             | 1.4–1.5 s                                                                     |
+| Time the app adds to each request       | 6–9 ms                                                                        |
+| JSON tree with a 14 MB document         | first rows in ~1 ms, no freeze over 10 ms                                     |
+| 4.5 MB JSON response, from Send to tree | ~205 ms                                                                       |
+| Sidebar with 2,000 requests             | scrolls at ~60 fps                                                            |
+| An edit reaching a teammate's device    | ~3.4–4 s with a local API (2 s of it is a deliberate wait for typing to stop) |
 
 The JSON tree draws 500 rows at a time and loads more as you expand, which keeps the window responsive. Responses over 5 MB open as plain text.
 
@@ -127,9 +127,9 @@ The JSON tree draws 500 rows at a time and loads more as you expand, which keeps
 
 ## Deploying
 
-**The API** is a plain Node.js service. On Render or Railway, use:
+**The API** is a plain Node.js service, hosted on [Render](https://dispatch-api-nct7.onrender.com/docs). The free plan sleeps when idle, so the first request can take about 50 seconds. To host your own, use:
 
-- Build: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @dispatch/server build`
+- Build: `corepack enable && pnpm install --frozen-lockfile --prod=false --filter "@dispatch/server..." && pnpm --filter @dispatch/server build`
 - Start: `node apps/server/dist/index.js`
 - Health check: `/api/v1/health`
 - Environment: `NODE_ENV=production`, `HOST=0.0.0.0`, `SUPABASE_URL`, `DATABASE_URL`
